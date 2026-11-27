@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: nivia-web
+    runtime: static
+    buildCommand: echo "Nivia Web Static Site ready"
+    staticPublishPath: ./web
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

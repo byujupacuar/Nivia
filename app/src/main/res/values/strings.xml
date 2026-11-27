@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Nivia</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_budgets">Presupuestos</string>
+    <string name="nav_reports">Reportes</string>
+    <string name="nav_loans">Préstamos</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="action_add_transaction">Nuevo movimiento</string>
+    <string name="action_export_csv">Exportar CSV</string>
+    <string name="action_sync_drive">Sincronizar Drive</string>
+    <string name="drive_connect">Conectar Google Drive</string>
+    <string name="drive_sync_up">Subir respaldo a Drive</string>
+    <string name="drive_sync_down">Restaurar desde Drive</string>
+    <string name="empty_transactions_title">Sin movimientos este mes</string>
+    <string name="empty_transactions_desc">Toca el botón + para registrar tu primer gasto o ingreso.</string>
+    <string name="empty_loans_title">Sin préstamos registrados</string>
+    <string name="empty_loans_desc">Lleva el control de lo que prestas o te prestan con abonos parciales.</string>
+</resources>

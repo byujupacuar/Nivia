@@ -1,0 +1,306 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptionalId(val) {
+      return val == null || isValidId(val);
+    }
+
+    function isEpochMillis(val) {
+      return val is int && val >= 0;
+    }
+
+    function isOptionalEpochMillis(val) {
+      return val == null || isEpochMillis(val);
+    }
+
+    function hasValidCreateTimestamps() {
+      return incoming().createdAt is timestamp &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp &&
+        incoming().updatedAt <= request.time;
+    }
+
+    function hasValidUpdateTimestamps() {
+      return incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp &&
+        incoming().updatedAt <= request.time;
+    }
+
+    // --- Account Validation ---
+    function isValidAccountShape(userId) {
+      return incoming().keys().hasAll([
+          'userId', 'name', 'accountType', 'initialBalance',
+          'colorHex', 'iconKey', 'defaultAccount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'accountType', 'initialBalance',
+          'colorHex', 'iconKey', 'defaultAccount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().userId == userId &&
+        isNonEmptyString(incoming().name, 100) &&
+        incoming().accountType in ['CASH', 'BANK', 'CARD', 'SAVINGS', 'OTHER'] &&
+        incoming().initialBalance is number &&
+        incoming().colorHex is int &&
+        isNonEmptyString(incoming().iconKey, 60) &&
+        incoming().defaultAccount is bool;
+    }
+
+    // --- Category Validation ---
+    function isValidCategoryShape(userId) {
+      return incoming().keys().hasAll([
+          'userId', 'name', 'colorHex', 'iconKey', 'type',
+          'monthlyBudget', 'defaultCategory', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'colorHex', 'iconKey', 'type',
+          'monthlyBudget', 'defaultCategory', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().userId == userId &&
+        isNonEmptyString(incoming().name, 100) &&
+        incoming().colorHex is int &&
+        isNonEmptyString(incoming().iconKey, 60) &&
+        incoming().type in ['EXPENSE', 'INCOME'] &&
+        incoming().monthlyBudget is number &&
+        incoming().monthlyBudget >= 0 &&
+        incoming().defaultCategory is bool;
+    }
+
+    // --- Transaction Validation ---
+    function isValidTransactionShape(userId) {
+      return incoming().keys().hasAll([
+          'userId', 'title', 'amount', 'type', 'categoryId',
+          'accountId', 'destinationAccountId', 'timestamp', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'amount', 'type', 'categoryId',
+          'accountId', 'destinationAccountId', 'timestamp', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().userId == userId &&
+        isNonEmptyString(incoming().title, 150) &&
+        incoming().amount is number &&
+        incoming().amount > 0 &&
+        incoming().type in ['EXPENSE', 'INCOME', 'TRANSFER'] &&
+        isOptionalId(incoming().categoryId) &&
+        isValidId(incoming().accountId) &&
+        isOptionalId(incoming().destinationAccountId) &&
+        isEpochMillis(incoming().timestamp) &&
+        isBoundedString(incoming().notes, 500);
+    }
+
+    // --- Loan Validation ---
+    function isValidLoanShape(userId) {
+      return incoming().keys().hasAll([
+          'userId', 'personName', 'direction', 'principalAmount',
+          'paidAmount', 'loanDate', 'dueDate', 'notes', 'settled',
+          'accountId', 'incomeCategoryId', 'expenseCategoryId',
+          'transactionId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'personName', 'direction', 'principalAmount',
+          'paidAmount', 'loanDate', 'dueDate', 'notes', 'settled',
+          'accountId', 'incomeCategoryId', 'expenseCategoryId',
+          'transactionId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().userId == userId &&
+        isNonEmptyString(incoming().personName, 120) &&
+        incoming().direction in ['GRANTED', 'RECEIVED'] &&
+        incoming().principalAmount is number &&
+        incoming().principalAmount > 0 &&
+        incoming().paidAmount is number &&
+        incoming().paidAmount >= 0 &&
+        isEpochMillis(incoming().loanDate) &&
+        isOptionalEpochMillis(incoming().dueDate) &&
+        isBoundedString(incoming().notes, 500) &&
+        incoming().settled is bool &&
+        isOptionalId(incoming().accountId) &&
+        isOptionalId(incoming().incomeCategoryId) &&
+        isOptionalId(incoming().expenseCategoryId) &&
+        isOptionalId(incoming().transactionId);
+    }
+
+    // --- Loan Payment Validation ---
+    function isValidLoanPaymentShape(userId) {
+      return incoming().keys().hasAll([
+          'userId', 'loanId', 'amount', 'timestamp', 'note',
+          'accountId', 'categoryId', 'transactionId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'loanId', 'amount', 'timestamp', 'note',
+          'accountId', 'categoryId', 'transactionId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().userId == userId &&
+        isValidId(incoming().loanId) &&
+        incoming().amount is number &&
+        incoming().amount > 0 &&
+        isEpochMillis(incoming().timestamp) &&
+        isBoundedString(incoming().note, 500) &&
+        isOptionalId(incoming().accountId) &&
+        isOptionalId(incoming().categoryId) &&
+        isOptionalId(incoming().transactionId);
+    }
+
+    // --- Settings Validation ---
+    function isValidSettingsShape(userId) {
+      return incoming().keys().hasAll([
+          'userId', 'currencySymbol', 'themeMode', 'pcWebAppUrl',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'currencySymbol', 'themeMode', 'pcWebAppUrl',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().userId == userId &&
+        isNonEmptyString(incoming().currencySymbol, 10) &&
+        incoming().themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+        isBoundedString(incoming().pcWebAppUrl, 500);
+    }
+
+    // --- User Scoped Collections ---
+    match /users/{userId}/accounts/{accountId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(accountId) &&
+        isValidAccountShape(userId) &&
+        hasValidCreateTimestamps();
+      allow update: if isOwner(userId) &&
+        isValidId(accountId) &&
+        isValidAccountShape(userId) &&
+        incoming().userId == existing().userId &&
+        hasValidUpdateTimestamps() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'accountType', 'initialBalance', 'colorHex', 'iconKey', 'defaultAccount', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/categories/{categoryId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(categoryId) &&
+        isValidCategoryShape(userId) &&
+        hasValidCreateTimestamps();
+      allow update: if isOwner(userId) &&
+        isValidId(categoryId) &&
+        isValidCategoryShape(userId) &&
+        incoming().userId == existing().userId &&
+        hasValidUpdateTimestamps() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'colorHex', 'iconKey', 'type', 'monthlyBudget', 'defaultCategory', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/transactions/{transactionId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(transactionId) &&
+        isValidTransactionShape(userId) &&
+        hasValidCreateTimestamps();
+      allow update: if isOwner(userId) &&
+        isValidId(transactionId) &&
+        isValidTransactionShape(userId) &&
+        incoming().userId == existing().userId &&
+        hasValidUpdateTimestamps() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'amount', 'type', 'categoryId', 'accountId',
+          'destinationAccountId', 'timestamp', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/loans/{loanId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(loanId) &&
+        isValidLoanShape(userId) &&
+        hasValidCreateTimestamps();
+      allow update: if isOwner(userId) &&
+        isValidId(loanId) &&
+        isValidLoanShape(userId) &&
+        incoming().userId == existing().userId &&
+        hasValidUpdateTimestamps() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'personName', 'direction', 'principalAmount', 'paidAmount',
+          'loanDate', 'dueDate', 'notes', 'settled', 'accountId',
+          'incomeCategoryId', 'expenseCategoryId', 'transactionId', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/loan_payments/{paymentId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(paymentId) &&
+        isValidLoanPaymentShape(userId) &&
+        hasValidCreateTimestamps();
+      allow update: if isOwner(userId) &&
+        isValidId(paymentId) &&
+        isValidLoanPaymentShape(userId) &&
+        incoming().userId == existing().userId &&
+        hasValidUpdateTimestamps() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'loanId', 'amount', 'timestamp', 'note',
+          'accountId', 'categoryId', 'transactionId', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(settingId) &&
+        isValidSettingsShape(userId) &&
+        hasValidCreateTimestamps();
+      allow update: if isOwner(userId) &&
+        isValidId(settingId) &&
+        isValidSettingsShape(userId) &&
+        incoming().userId == existing().userId &&
+        hasValidUpdateTimestamps() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'currencySymbol', 'themeMode', 'pcWebAppUrl', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    // --- Default Deny ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

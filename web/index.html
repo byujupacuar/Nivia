@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nivia Web — Finanzas Personales</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23121D2F'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='34' fill='%2338BDF8'%3EN%3C/text%3E%3C/svg%3E" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <style>
+    :root {
+      --bg: #F4F7FA; --surface: #FFFFFF; --surface-2: #EEF2F7; --border: #DCE3EC;
+      --text: #0F172A; --muted: #5B6B82; --primary: #121D2F; --primary-fg: #FFFFFF;
+      --accent: #0EA5E9; --income: #059669; --expense: #DC2626; --caution: #D97706; --loan: #7C3AED;
+      --radius: 14px; --shadow: 0 4px 18px rgba(15,23,42,0.06);
+    }
+    html.dark {
+      --bg: #0B121E; --surface: #121D2F; --surface-2: #1A2940; --border: #25364F;
+      --text: #F1F5F9; --muted: #94A3B8; --primary: #38BDF8; --primary-fg: #08121E;
+      --accent: #38BDF8; --income: #34D399; --expense: #F87171; --caution: #FBBF24; --loan: #A78BFA;
+      --shadow: 0 6px 24px rgba(0,0,0,0.35);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .app { display: grid; grid-template-columns: 256px 1fr; min-height: 100vh; }
+    .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; height: 100vh; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    .logo { width: 38px; height: 38px; border-radius: 10px; background: #121D2F; color: #38BDF8; display: grid; place-items: center; font-weight: 800; font-size: 18px; border: 1px solid #263B59; }
+    .nav-btn { width: 100%; border: 0; background: transparent; color: var(--muted); padding: 11px 12px; border-radius: 10px; text-align: left; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav-btn.active { background: var(--primary); color: var(--primary-fg); }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 8px; }
+    .main { padding: 24px 28px 60px; max-width: 1180px; width: 100%; margin: 0 auto; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+    .hero { background: linear-gradient(135deg, var(--surface) 0%, rgba(56,189,248,0.14) 100%); }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .h1 { font-size: 24px; font-weight: 800; margin: 0; }
+    .h2 { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:hover { filter: brightness(0.97); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
+    .btn-danger { background: rgba(220,38,38,0.12); color: var(--expense); border-color: rgba(220,38,38,0.3); }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
+    .pill.active { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
+    .status-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; background: var(--muted); }
+    .status-dot.live { background: var(--income); }
+    input, select, textarea { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field { margin-bottom: 12px; }
+    .progress-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 8px; cursor: pointer; }
+    .tx-item:hover { border-color: var(--accent); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.6); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    .toast { position: fixed; right: 20px; bottom: 20px; background: #0F172A; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 60; max-width: 380px; }
+    .banner { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(217,119,6,0.4); background: rgba(217,119,6,0.1); font-size: 13px; margin-bottom: 14px; }
+    .banner-error { border-color: rgba(220,38,38,0.4); background: rgba(220,38,38,0.08); }
+    .banner-offline { border-color: rgba(217,119,6,0.45); background: rgba(217,119,6,0.12); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .budget-compare-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--surface-2); align-items: center; }
+    .budget-compare-col { min-width: 0; }
+    .budget-compare-label { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+    .budget-compare-value { font-size: 13px; font-weight: 700; }
+    .budget-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .budget-badge.saved { background: rgba(5,150,105,0.14); color: var(--income); }
+    .budget-badge.exceeded { background: rgba(220,38,38,0.14); color: var(--expense); }
+    .budget-badge.neutral { background: rgba(100,116,139,0.16); color: var(--muted); }
+    .d3-report-layout { display: grid; grid-template-columns: minmax(250px, 300px) 1fr; gap: 20px; align-items: center; }
+    .d3-donut-box { position: relative; width: 100%; max-width: 280px; margin: 0 auto; aspect-ratio: 1 / 1; }
+    .d3-donut-box svg { width: 100%; height: 100%; overflow: visible; display: block; }
+    .d3-slice { cursor: pointer; transition: opacity 0.18s ease, transform 0.18s ease; }
+    .d3-tooltip { position: fixed; pointer-events: none; background: #0F172A; color: #F8FAFC; padding: 8px 12px; border-radius: 10px; font-size: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); z-index: 80; display: none; border: 1px solid rgba(255,255,255,0.12); }
+    .d3-legend-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+    .d3-legend-item:hover, .d3-legend-item.active { border-color: var(--accent); background: var(--surface-2); }
+    .d3-swatch { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
+    @media (max-width: 820px) { .app { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } .d3-report-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">N</div>
+      <div>
+        <div style="font-weight:800;font-size:17px;">Nivia Web</div>
+        <div class="muted" style="display:flex;align-items:center;gap:6px;">
+          <span class="status-dot" id="cloudDot"></span>
+          <span id="syncBadge">Modo local (sin sesión)</span>
+        </div>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="home">Inicio</button>
+    <button class="nav-btn" data-tab="budgets">Presupuestos</button>
+    <button class="nav-btn" data-tab="reports">Reportes</button>
+    <button class="nav-btn" data-tab="loans">Préstamos</button>
+    <button class="nav-btn" data-tab="settings">Ajustes</button>
+    <div class="sidebar-footer">
+      <div id="userEmail">Invitado (guardado local)</div>
+      <button class="btn btn-primary" id="btnAuthFirebase">Iniciar sesión con Google (Firebase)</button>
+      <button class="btn" id="btnSignOutFirebase" style="display:none;">Cerrar sesión Firebase</button>
+      <button class="btn" id="btnAuthDrive">Respaldo Drive (opcional)</button>
+      <button class="btn" id="btnSyncNow" style="display:none;">Sincronizar Drive</button>
+      <button class="btn" id="btnToggleTheme">Modo oscuro</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="offlineBanner" class="banner banner-offline" style="display:none;">
+      <span><strong>Sin conexión a internet.</strong> Nivia Web sigue funcionando offline: tus cambios se guardan en caché local y se sincronizarán al reconectar.</span>
+    </div>
+    <div id="protocolWarning" class="banner" style="display:none;">
+      Estás abriendo este archivo localmente (<code>file://</code>). Para iniciar sesión con Google y sincronizar en tiempo real con Firebase desde PC, súbelo a <strong>GitHub + Render</strong> (Static Site HTTPS) o ábrelo en <code>http://localhost</code>.
+    </div>
+    <div id="firebaseHelpBanner" class="banner banner-error" style="display:none;">
+      <div style="font-weight:700;margin-bottom:4px;">Configuración requerida para iniciar sesión con Google (Firebase)</div>
+      <div id="firebaseHelpReason" class="muted" style="margin-bottom:8px;"></div>
+      <div class="muted" style="margin-bottom:8px;">
+        Dominio detectado: <code id="firebaseDetectedHost"></code><br/>
+        Proyecto Firebase: <code id="firebaseDetectedProject"></code>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" onclick="copyTextValue(location.hostname || location.origin, 'Dominio copiado para Firebase Authentication')">Copiar dominio</button>
+        <button class="btn" onclick="state.tab='settings';render();document.getElementById('firebaseHelpBanner').style.display='none';">Ir a Ajustes</button>
+        <button class="btn" onclick="document.getElementById('firebaseHelpBanner').style.display='none'">Cerrar</button>
+      </div>
+    </div>
+    <div id="oauthOriginHelp" class="banner" style="display:none;">
+      <div style="font-weight:700;margin-bottom:4px;">Configura este dominio en Google Cloud para conectar Drive</div>
+      <div id="oauthOriginReason" class="muted" style="margin-bottom:8px;"></div>
+      <div class="muted" style="margin-bottom:8px;">
+        Origen detectado: <code id="detectedOriginCode"></code><br/>
+        Client ID activo: <code id="detectedClientIdCode"></code>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" onclick="copyTextValue(location.origin, 'Origen copiado para Google Cloud')">Copiar origen</button>
+        <button class="btn" onclick="copyTextValue(state.clientId, 'Client ID Web copiado')">Copiar Client ID</button>
+        <button class="btn" onclick="document.getElementById('oauthOriginHelp').style.display='none'">Cerrar</button>
+      </div>
+    </div>
+    <div class="topbar">
+      <div><h1 class="h1" id="pageTitle">Inicio</h1><div class="muted" id="revisionInfo">Listo</div></div>
+      <div class="row" id="monthControls">
+        <button class="btn" id="btnPrevMonth">◀</button>
+        <strong id="monthLabel" style="min-width:130px;text-align:center;"></strong>
+        <button class="btn" id="btnNextMonth">▶</button>
+        <button class="btn btn-primary" id="btnNewTx">+ Movimiento</button>
+        <button class="btn" id="btnNewTransfer">⇄ Transferir</button>
+      </div>
+    </div>
+    <section id="view"></section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalContent"></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="d3-tooltip" id="d3Tooltip"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  writeBatch,
+  query,
+  orderBy,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+const DEFAULT_CLIENT_ID = "1054330896665-aap560l2ea8si1om49veqcq9055b1kfb.apps.googleusercontent.com";
+const DRIVE_FILE_NAME = "saldo_backup_v1.json";
+const FIRESTORE_DATABASE_ID = "ai-studio-android-saldo-726827e6-4604-45d3-bc76-4693b04a2a37";
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC4KrRNTNyRDt_P8QiJl0gMJp90bRM0pvY",
+  authDomain: "gen-lang-client-0351189869.firebaseapp.com",
+  projectId: "gen-lang-client-0351189869",
+  storageBucket: "gen-lang-client-0351189869.firebasestorage.app",
+  messagingSenderId: "1054330896665",
+  appId: "1:1054330896665:android:22a4f104ad32e2ac170588"
+};
+
+const CURRENCIES = [
+  { symbol: "Bs.", name: "Bolivianos", code: "BOB" },
+  { symbol: "$", name: "Dólares", code: "USD" },
+  { symbol: "CLP$", name: "Pesos chilenos", code: "CLP" },
+  { symbol: "€", name: "Euros", code: "EUR" },
+  { symbol: "S/", name: "Soles", code: "PEN" },
+  { symbol: "MX$", name: "Pesos mexicanos", code: "MXN" },
+  { symbol: "COL$", name: "Pesos colombianos", code: "COP" },
+  { symbol: "Q", name: "Quetzales", code: "GTQ" }
+];
+const MONTHS_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+const state = {
+  tab: "home",
+  month: new Date().getMonth() + 1,
+  year: new Date().getFullYear(),
+  reportPreset: "MONTH",
+  reportStartDate: new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10),
+  reportEndDate: new Date().toISOString().slice(0, 10),
+  search: "",
+  txFilter: "ALL",
+  catFilter: null,
+  accFilter: null,
+  loanFilter: "ALL",
+  reportSliceMode: "EXPENSE",
+  selectedSliceId: null,
+  isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
+  hasPendingCloudWrites: false,
+  token: null,
+  driveFileId: null,
+  userEmail: null,
+  autoSync: localStorage.getItem("nivia_auto_sync") !== "false",
+  clientId: localStorage.getItem("nivia_client_id") || DEFAULT_CLIENT_ID,
+  syncing: false,
+  firebaseReady: false,
+  firebaseUser: null,
+  firebaseSyncing: false,
+  settingsExistsInCloud: false,
+  pcWebAppUrl: "",
+  data: loadLocalData()
+};
+
+let fbApp = null;
+let fbAuth = null;
+let fbDb = null;
+let fbUnsubs = [];
+let seedAttemptedForUid = null;
+
+function loadFirebaseConfig() {
+  try {
+    const raw = localStorage.getItem("nivia_firebase_config");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.apiKey && parsed.projectId) {
+        return Object.assign({}, DEFAULT_FIREBASE_CONFIG, parsed);
+      }
+    }
+  } catch {}
+  return Object.assign({}, DEFAULT_FIREBASE_CONFIG);
+}
+
+function defaultSeedAccounts() {
+  const now = Date.now();
+  return [
+    { id: "default_acc_cash", name: "Efectivo", accountType: "CASH", initialBalance: 0, colorHex: 0xFF059669, iconKey: "wallet", defaultAccount: true, isDefault: true, createdAt: now },
+    { id: "default_acc_bank", name: "Banco principal", accountType: "BANK", initialBalance: 0, colorHex: 0xFF0284C7, iconKey: "bank", defaultAccount: true, isDefault: true, createdAt: now },
+    { id: "default_acc_savings", name: "Ahorros", accountType: "SAVINGS", initialBalance: 0, colorHex: 0xFF7C3AED, iconKey: "savings", defaultAccount: false, isDefault: false, createdAt: now }
+  ];
+}
+
+function defaultSeedCategories() {
+  const now = Date.now();
+  return [
+    { id: "default_cat_food", name: "Alimentación", colorHex: 0xFF059669, iconKey: "restaurant", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_transport", name: "Transporte", colorHex: 0xFF0284C7, iconKey: "car", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_home", name: "Vivienda", colorHex: 0xFF7C3AED, iconKey: "home", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_utilities", name: "Servicios", colorHex: 0xFFD97706, iconKey: "bolt", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_health", name: "Salud", colorHex: 0xFFE11D48, iconKey: "medical", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_leisure", name: "Ocio", colorHex: 0xFFEA580C, iconKey: "movie", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_shopping", name: "Compras", colorHex: 0xFFDB2777, iconKey: "shopping", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_loan_granted", name: "Préstamo otorgado", colorHex: 0xFF7C3AED, iconKey: "money", type: "EXPENSE", monthlyBudget: 0, defaultCategory: false, isDefault: false, createdAt: now },
+    { id: "default_cat_loan_payment", name: "Pago de préstamos", colorHex: 0xFF0284C7, iconKey: "bank", type: "EXPENSE", monthlyBudget: 0, defaultCategory: false, isDefault: false, createdAt: now },
+    { id: "default_cat_other_expense", name: "Otros gastos", colorHex: 0xFF475569, iconKey: "category", type: "EXPENSE", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_salary", name: "Salario", colorHex: 0xFF059669, iconKey: "work", type: "INCOME", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now },
+    { id: "default_cat_loan_received", name: "Préstamo recibido", colorHex: 0xFF7C3AED, iconKey: "money", type: "INCOME", monthlyBudget: 0, defaultCategory: false, isDefault: false, createdAt: now },
+    { id: "default_cat_other_income", name: "Otros ingresos", colorHex: 0xFF0D9488, iconKey: "money", type: "INCOME", monthlyBudget: 0, defaultCategory: true, isDefault: true, createdAt: now }
+  ];
+}
+
+function defaultData() {
+  const now = Date.now();
+  return {
+    schemaVersion: 5, revision: 1, exportedAt: now, updatedAt: now, lastModifiedBy: "PC Web",
+    currencySymbol: "$", themeMode: "LIGHT",
+    accounts: defaultSeedAccounts(),
+    categories: defaultSeedCategories(),
+    transactions: [], loans: [], loanPayments: []
+  };
+}
+
+function loadLocalData() {
+  try {
+    const raw = localStorage.getItem("nivia_web_data");
+    if (!raw) return defaultData();
+    const parsed = JSON.parse(raw);
+    return normalizePayloadShape(parsed);
+  } catch { return defaultData(); }
+}
+
+function normalizePayloadShape(raw) {
+  const base = Object.assign(defaultData(), raw || {});
+  base.accounts = (base.accounts || []).map(a => ({
+    ...a,
+    id: String(a.id),
+    defaultAccount: Boolean(a.defaultAccount ?? a.isDefault),
+    isDefault: Boolean(a.defaultAccount ?? a.isDefault)
+  }));
+  base.categories = (base.categories || []).map(c => ({
+    ...c,
+    id: String(c.id),
+    defaultCategory: Boolean(c.defaultCategory ?? c.isDefault),
+    isDefault: Boolean(c.defaultCategory ?? c.isDefault)
+  }));
+  base.transactions = (base.transactions || []).map(t => ({
+    ...t,
+    id: String(t.id),
+    categoryId: t.categoryId != null && t.categoryId !== "" ? String(t.categoryId) : null,
+    accountId: String(t.accountId),
+    destinationAccountId: t.destinationAccountId != null && t.destinationAccountId !== "" ? String(t.destinationAccountId) : null
+  }));
+  base.loans = (base.loans || []).map(l => {
+    const settled = Boolean(l.settled ?? l.isSettled);
+    const loanDate = Number(l.loanDate ?? l.createdAt ?? Date.now());
+    return {
+      ...l,
+      id: String(l.id),
+      loanDate,
+      createdAt: loanDate,
+      settled,
+      isSettled: settled,
+      accountId: l.accountId != null ? String(l.accountId) : null,
+      incomeCategoryId: l.incomeCategoryId != null ? String(l.incomeCategoryId) : null,
+      expenseCategoryId: l.expenseCategoryId != null ? String(l.expenseCategoryId) : null,
+      transactionId: l.transactionId != null ? String(l.transactionId) : null
+    };
+  });
+  base.loanPayments = (base.loanPayments || []).map(p => ({
+    ...p,
+    id: String(p.id),
+    loanId: String(p.loanId),
+    accountId: p.accountId != null ? String(p.accountId) : null,
+    categoryId: p.categoryId != null ? String(p.categoryId) : null,
+    transactionId: p.transactionId != null ? String(p.transactionId) : null
+  }));
+  return base;
+}
+
+function safeId(val, prefix = "id") {
+  const cleaned = String(val || "").replace(/[^a-zA-Z0-9_\-]/g, "_").slice(0, 120);
+  if (cleaned) return cleaned;
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function safeBoundedStr(val, maxLen, allowEmpty = false) {
+  let s = String(val ?? "").trim();
+  if (!allowEmpty && !s) s = "-";
+  return s.slice(0, maxLen);
+}
+
+function safeInt(val, fallback = 0) {
+  const n = Math.trunc(Number(val));
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function idEq(a, b) {
+  return a != null && b != null && String(a) === String(b);
+}
+
+function updateCloudStatusUi() {
+  const badge = document.getElementById("syncBadge");
+  const dot = document.getElementById("cloudDot");
+  const emailEl = document.getElementById("userEmail");
+  const btnFbIn = document.getElementById("btnAuthFirebase");
+  const btnFbOut = document.getElementById("btnSignOutFirebase");
+  const btnDrive = document.getElementById("btnAuthDrive");
+  const btnSyncDrive = document.getElementById("btnSyncNow");
+  const offlineBanner = document.getElementById("offlineBanner");
+
+  if (offlineBanner) {
+    offlineBanner.style.display = state.isOnline ? "none" : "flex";
+  }
+
+  if (state.firebaseUser) {
+    dot.classList.toggle("live", state.isOnline);
+    badge.textContent = !state.isOnline
+      ? (state.hasPendingCloudWrites ? "Offline · Cambios en cola" : "Offline (caché Firebase)")
+      : state.firebaseSyncing
+        ? "Sincronizando Firebase..."
+        : state.hasPendingCloudWrites
+          ? "Sincronizando cambios..."
+          : "Sincronizado con Firebase";
+    emailEl.textContent = `${state.firebaseUser.email || state.firebaseUser.displayName || "Cuenta Google"} · Firebase`;
+    btnFbIn.style.display = "none";
+    btnFbOut.style.display = "inline-flex";
+  } else {
+    dot.classList.remove("live");
+    badge.textContent = !state.isOnline
+      ? "Modo local offline"
+      : state.token ? `Drive conectado${state.syncing ? " (sincronizando...)" : ""}` : "Modo local (sin sesión)";
+    emailEl.textContent = state.userEmail ? `${state.userEmail} (solo Drive)` : "Invitado (guardado local)";
+    btnFbIn.style.display = "inline-flex";
+    btnFbOut.style.display = "none";
+  }
+
+  btnDrive.textContent = state.token ? "Reconectar Drive" : "Respaldo Drive (opcional)";
+  btnSyncDrive.style.display = state.token ? "inline-flex" : "none";
+}
+
+async function runFirestoreWrite(writePromise, onlineMsg, offlineMsg) {
+  if (!navigator.onLine) {
+    state.hasPendingCloudWrites = true;
+    updateCloudStatusUi();
+    await Promise.race([writePromise, new Promise(r => setTimeout(r, 250))]);
+    toast(offlineMsg || (onlineMsg + " (offline · pendiente de sincronizar)"));
+    return;
+  }
+  await Promise.race([writePromise, new Promise(r => setTimeout(r, 2500))]);
+  toast(onlineMsg);
+}
+
+function initFirebaseEngine() {
+  try {
+    const cfg = loadFirebaseConfig();
+    fbApp = initializeApp(cfg);
+    fbAuth = getAuth(fbApp);
+    try {
+      fbDb = initializeFirestore(fbApp, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      }, FIRESTORE_DATABASE_ID);
+    } catch {
+      fbDb = getFirestore(fbApp, FIRESTORE_DATABASE_ID);
+    }
+    state.firebaseReady = true;
+
+    onAuthStateChanged(fbAuth, async (user) => {
+      clearFirestoreListeners();
+      state.firebaseUser = user || null;
+      if (user) {
+        document.getElementById("firebaseHelpBanner").style.display = "none";
+        state.data = {
+          ...defaultData(),
+          accounts: [],
+          categories: [],
+          transactions: [],
+          loans: [],
+          loanPayments: [],
+          lastModifiedBy: "Firebase Cloud"
+        };
+        updateCloudStatusUi();
+        render();
+        if (navigator.onLine) {
+          await ensureUserSeededInFirestore(user.uid);
+        }
+        attachFirestoreListeners(user.uid);
+      } else {
+        seedAttemptedForUid = null;
+        state.settingsExistsInCloud = false;
+        state.hasPendingCloudWrites = false;
+        state.data = loadLocalData();
+        applyTheme();
+        updateCloudStatusUi();
+        render();
+      }
+    });
+  } catch (e) {
+    state.firebaseReady = false;
+    console.warn("Firebase init warning:", e);
+  }
+}
+
+function clearFirestoreListeners() {
+  for (const unsub of fbUnsubs) {
+    try { unsub(); } catch {}
+  }
+  fbUnsubs = [];
+}
+
+function userCol(uid, colName) {
+  return collection(fbDb, "users", uid, colName);
+}
+
+function userDocRef(uid, colName, docId) {
+  return doc(fbDb, "users", uid, colName, docId);
+}
+
+async function ensureUserSeededInFirestore(uid) {
+  if (!fbDb || seedAttemptedForUid === uid) return;
+  seedAttemptedForUid = uid;
+  state.firebaseSyncing = true;
+  updateCloudStatusUi();
+  try {
+    const [accSnap, catSnap, setSnap] = await Promise.all([
+      getDocs(userCol(uid, "accounts")),
+      getDocs(userCol(uid, "categories")),
+      getDoc(userDocRef(uid, "settings", "preferences"))
+    ]);
+
+    const batch = writeBatch(fbDb);
+    let ops = 0;
+
+    if (accSnap.empty) {
+      for (const a of defaultSeedAccounts()) {
+        batch.set(userDocRef(uid, "accounts", a.id), {
+          userId: uid,
+          name: a.name,
+          accountType: a.accountType,
+          initialBalance: Number(a.initialBalance) || 0,
+          colorHex: safeInt(a.colorHex, 0xFF059669),
+          iconKey: a.iconKey,
+          defaultAccount: Boolean(a.defaultAccount),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        ops++;
+      }
+    }
+
+    if (catSnap.empty) {
+      for (const c of defaultSeedCategories()) {
+        batch.set(userDocRef(uid, "categories", c.id), {
+          userId: uid,
+          name: c.name,
+          colorHex: safeInt(c.colorHex, 0xFF059669),
+          iconKey: c.iconKey,
+          type: c.type,
+          monthlyBudget: Number(c.monthlyBudget) || 0,
+          defaultCategory: Boolean(c.defaultCategory),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        ops++;
+      }
+    }
+
+    if (!setSnap.exists()) {
+      batch.set(userDocRef(uid, "settings", "preferences"), {
+        userId: uid,
+        currencySymbol: "$",
+        themeMode: "SYSTEM",
+        pcWebAppUrl: location.origin && location.origin.startsWith("http") ? location.origin : "",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      ops++;
+      state.settingsExistsInCloud = true;
+    } else {
+      state.settingsExistsInCloud = true;
+    }
+
+    if (ops > 0) await batch.commit();
+  } catch (e) {
+    showFirebaseErrorDiagnostic(e);
+  } finally {
+    state.firebaseSyncing = false;
+    updateCloudStatusUi();
+  }
+}
+
+function attachFirestoreListeners(uid) {
+  if (!fbDb) return;
+  const onErr = (err) => {
+    console.error("Firestore listener error:", err);
+    toast("Error leyendo Firebase: " + (err?.message || err?.code || "permisos"));
+  };
+
+  const trackPending = (snap) => {
+    state.hasPendingCloudWrites = Boolean(snap?.metadata?.hasPendingWrites);
+    updateCloudStatusUi();
+  };
+
+  fbUnsubs.push(
+    onSnapshot(query(userCol(uid, "accounts"), orderBy("name", "asc")), { includeMetadataChanges: true }, (snap) => {
+      trackPending(snap);
+      const list = snap.docs.map(d => {
+        const x = d.data();
+        return {
+          id: d.id,
+          name: x.name || "Cuenta",
+          accountType: x.accountType || "CASH",
+          initialBalance: Number(x.initialBalance) || 0,
+          colorHex: safeInt(x.colorHex, 0xFF0EA5E9),
+          iconKey: x.iconKey || "wallet",
+          defaultAccount: Boolean(x.defaultAccount),
+          isDefault: Boolean(x.defaultAccount),
+          createdAt: x.createdAt?.toMillis?.() || Date.now()
+        };
+      });
+      list.sort((a, b) => (b.defaultAccount - a.defaultAccount) || a.name.localeCompare(b.name));
+      state.data.accounts = list;
+      state.data.lastModifiedBy = "Firebase Cloud";
+      render();
+    }, onErr)
+  );
+
+  fbUnsubs.push(
+    onSnapshot(query(userCol(uid, "categories"), orderBy("name", "asc")), { includeMetadataChanges: true }, (snap) => {
+      trackPending(snap);
+      const list = snap.docs.map(d => {
+        const x = d.data();
+        return {
+          id: d.id,
+          name: x.name || "Categoría",
+          colorHex: safeInt(x.colorHex, 0xFF059669),
+          iconKey: x.iconKey || "category",
+          type: x.type === "INCOME" ? "INCOME" : "EXPENSE",
+          monthlyBudget: Number(x.monthlyBudget) || 0,
+          defaultCategory: Boolean(x.defaultCategory),
+          isDefault: Boolean(x.defaultCategory),
+          createdAt: x.createdAt?.toMillis?.() || Date.now()
+        };
+      });
+      list.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+      state.data.categories = list;
+      render();
+    }, onErr)
+  );
+
+  fbUnsubs.push(
+    onSnapshot(query(userCol(uid, "transactions"), orderBy("timestamp", "desc")), { includeMetadataChanges: true }, (snap) => {
+      trackPending(snap);
+      state.data.transactions = snap.docs.map(d => {
+        const x = d.data();
+        return {
+          id: d.id,
+          title: x.title || "Movimiento",
+          amount: Number(x.amount) || 0,
+          type: x.type || "EXPENSE",
+          categoryId: x.categoryId ? String(x.categoryId) : null,
+          accountId: String(x.accountId || ""),
+          destinationAccountId: x.destinationAccountId ? String(x.destinationAccountId) : null,
+          timestamp: Number(x.timestamp) || Date.now(),
+          notes: x.notes || ""
+        };
+      });
+      state.data.updatedAt = Date.now();
+      render();
+    }, onErr)
+  );
+
+  fbUnsubs.push(
+    onSnapshot(query(userCol(uid, "loans"), orderBy("loanDate", "desc")), { includeMetadataChanges: true }, (snap) => {
+      trackPending(snap);
+      state.data.loans = snap.docs.map(d => {
+        const x = d.data();
+        const settled = Boolean(x.settled);
+        const loanDate = Number(x.loanDate) || Date.now();
+        return {
+          id: d.id,
+          personName: x.personName || "Persona",
+          direction: x.direction === "RECEIVED" ? "RECEIVED" : "GRANTED",
+          principalAmount: Number(x.principalAmount) || 0,
+          paidAmount: Number(x.paidAmount) || 0,
+          loanDate,
+          createdAt: loanDate,
+          dueDate: x.dueDate != null ? Number(x.dueDate) : null,
+          notes: x.notes || "",
+          settled,
+          isSettled: settled,
+          accountId: x.accountId ? String(x.accountId) : null,
+          incomeCategoryId: x.incomeCategoryId ? String(x.incomeCategoryId) : null,
+          expenseCategoryId: x.expenseCategoryId ? String(x.expenseCategoryId) : null,
+          transactionId: x.transactionId ? String(x.transactionId) : null
+        };
+      });
+      render();
+    }, onErr)
+  );
+
+  fbUnsubs.push(
+    onSnapshot(query(userCol(uid, "loan_payments"), orderBy("timestamp", "desc")), { includeMetadataChanges: true }, (snap) => {
+      trackPending(snap);
+      state.data.loanPayments = snap.docs.map(d => {
+        const x = d.data();
+        return {
+          id: d.id,
+          loanId: String(x.loanId || ""),
+          amount: Number(x.amount) || 0,
+          timestamp: Number(x.timestamp) || Date.now(),
+          note: x.note || "",
+          accountId: x.accountId ? String(x.accountId) : null,
+          categoryId: x.categoryId ? String(x.categoryId) : null,
+          transactionId: x.transactionId ? String(x.transactionId) : null
+        };
+      });
+      render();
+    }, onErr)
+  );
+
+  fbUnsubs.push(
+    onSnapshot(userDocRef(uid, "settings", "preferences"), { includeMetadataChanges: true }, (snap) => {
+      state.settingsExistsInCloud = snap.exists();
+      if (snap.exists()) {
+        const x = snap.data();
+        if (x.currencySymbol) state.data.currencySymbol = x.currencySymbol;
+        if (x.themeMode) state.data.themeMode = x.themeMode;
+        state.pcWebAppUrl = x.pcWebAppUrl || "";
+        applyTheme();
+        render();
+      }
+    }, onErr)
+  );
+}
+
+function showFirebaseErrorDiagnostic(err) {
+  const code = err?.code || "";
+  const msg = err?.message || String(err || "Error de Firebase");
+  const banner = document.getElementById("firebaseHelpBanner");
+  const reasonEl = document.getElementById("firebaseHelpReason");
+  document.getElementById("firebaseDetectedHost").textContent = location.hostname || location.origin || location.protocol;
+  document.getElementById("firebaseDetectedProject").textContent = loadFirebaseConfig().projectId;
+
+  if (code === "auth/unauthorized-domain" || msg.includes("unauthorized-domain")) {
+    reasonEl.textContent = "Este dominio web todavía no está en la lista de Dominios autorizados de Firebase Authentication. Cópialo y agrégalo en Firebase Console → Authentication → Settings → Authorized domains.";
+    banner.style.display = "block";
+  } else if (code.includes("api-key") || msg.includes("API_KEY") || msg.includes("referer")) {
+    reasonEl.textContent = "La API Key actual tiene restricciones o necesita la configuración de tu Web App de Firebase. Puedes pegarla abajo en Ajustes → Configuración Firebase Web.";
+    banner.style.display = "block";
+  } else if (code === "auth/popup-blocked") {
+    toast("El navegador bloqueó la ventana emergente de Google. Permite popups para este sitio.");
+    return;
+  } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    toast("Inicio de sesión cancelado.");
+    return;
+  } else {
+    reasonEl.textContent = msg;
+    banner.style.display = "block";
+  }
+  toast("Error Firebase: " + (code || msg));
+}
+
+async function signInFirebaseGoogle() {
+  if (!navigator.onLine) {
+    return toast("Sin conexión a internet. Sigue trabajando offline; podrás iniciar sesión al reconectar.");
+  }
+  if (!state.firebaseReady || !fbAuth) {
+    return toast("Firebase Web no está inicializado. Revisa tu conexión o la configuración en Ajustes.");
+  }
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithPopup(fbAuth, provider);
+    toast("Sesión iniciada con Firebase");
+  } catch (e) {
+    showFirebaseErrorDiagnostic(e);
+  }
+}
+
+async function signOutFirebase() {
+  if (!fbAuth) return;
+  try {
+    await signOut(fbAuth);
+    toast("Sesión de Firebase cerrada");
+  } catch (e) {
+    toast(e?.message || "No se pudo cerrar sesión");
+  }
+}
+
+async function saveCloudSettings(partial = {}) {
+  const uid = state.firebaseUser?.uid;
+  const currencySymbol = safeBoundedStr(partial.currencySymbol ?? state.data.currencySymbol ?? "$", 10);
+  const themeMode = ["SYSTEM", "LIGHT", "DARK"].includes(partial.themeMode ?? state.data.themeMode)
+    ? (partial.themeMode ?? state.data.themeMode)
+    : "LIGHT";
+  const pcWebAppUrl = safeBoundedStr(partial.pcWebAppUrl ?? state.pcWebAppUrl ?? "", 500, true);
+
+  state.data.currencySymbol = currencySymbol;
+  state.data.themeMode = themeMode;
+  state.pcWebAppUrl = pcWebAppUrl;
+
+  if (!uid || !fbDb) {
+    persistLocal(true);
+    return;
+  }
+
+  try {
+    const ref = userDocRef(uid, "settings", "preferences");
+    const writePromise = state.settingsExistsInCloud
+      ? updateDoc(ref, {
+          currencySymbol,
+          themeMode,
+          pcWebAppUrl,
+          updatedAt: serverTimestamp()
+        })
+      : setDoc(ref, {
+          userId: uid,
+          currencySymbol,
+          themeMode,
+          pcWebAppUrl,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+    state.settingsExistsInCloud = true;
+    applyTheme();
+    render();
+    await runFirestoreWrite(writePromise, "Ajustes guardados", "Ajustes guardados localmente (offline)");
+  } catch (e) {
+    toast("No se pudo guardar ajustes en Firebase: " + (e?.message || e));
+  }
+}
+
+async function importPayloadToFirestore(uid, payload) {
+  const normData = normalizePayloadShape(payload);
+  const ops = [];
+
+  for (const a of normData.accounts) {
+    const id = safeId(a.id, "acc");
+    ops.push({
+      ref: userDocRef(uid, "accounts", id),
+      data: {
+        userId: uid,
+        name: safeBoundedStr(a.name, 100),
+        accountType: ["CASH", "BANK", "CARD", "SAVINGS", "OTHER"].includes(a.accountType) ? a.accountType : "CASH",
+        initialBalance: Number(a.initialBalance) || 0,
+        colorHex: safeInt(a.colorHex, 0xFF0EA5E9),
+        iconKey: safeBoundedStr(a.iconKey || "wallet", 60),
+        defaultAccount: Boolean(a.defaultAccount ?? a.isDefault),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    });
+  }
+  for (const c of normData.categories) {
+    const id = safeId(c.id, "cat");
+    ops.push({
+      ref: userDocRef(uid, "categories", id),
+      data: {
+        userId: uid,
+        name: safeBoundedStr(c.name, 100),
+        colorHex: safeInt(c.colorHex, 0xFF059669),
+        iconKey: safeBoundedStr(c.iconKey || "category", 60),
+        type: c.type === "INCOME" ? "INCOME" : "EXPENSE",
+        monthlyBudget: Math.max(0, Number(c.monthlyBudget) || 0),
+        defaultCategory: Boolean(c.defaultCategory ?? c.isDefault),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    });
+  }
+  for (const t of normData.transactions) {
+    const id = safeId(t.id, "tx");
+    const type = ["EXPENSE", "INCOME", "TRANSFER"].includes(t.type) ? t.type : "EXPENSE";
+    const amt = Number(t.amount);
+    if (!(amt > 0)) continue;
+    ops.push({
+      ref: userDocRef(uid, "transactions", id),
+      data: {
+        userId: uid,
+        title: safeBoundedStr(t.title || "Movimiento", 150),
+        amount: amt,
+        type,
+        categoryId: type === "TRANSFER" || !t.categoryId ? null : safeId(t.categoryId, "cat"),
+        accountId: safeId(t.accountId, "acc"),
+        destinationAccountId: type === "TRANSFER" && t.destinationAccountId ? safeId(t.destinationAccountId, "acc") : null,
+        timestamp: Math.max(0, safeInt(t.timestamp, Date.now())),
+        notes: safeBoundedStr(t.notes || "", 500, true),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    });
+  }
+  for (const l of normData.loans) {
+    const id = safeId(l.id, "loan");
+    const principal = Number(l.principalAmount);
+    if (!(principal > 0)) continue;
+    ops.push({
+      ref: userDocRef(uid, "loans", id),
+      data: {
+        userId: uid,
+        personName: safeBoundedStr(l.personName, 120),
+        direction: l.direction === "RECEIVED" ? "RECEIVED" : "GRANTED",
+        principalAmount: principal,
+        paidAmount: Math.max(0, Number(l.paidAmount) || 0),
+        loanDate: Math.max(0, safeInt(l.loanDate ?? l.createdAt, Date.now())),
+        dueDate: l.dueDate != null ? Math.max(0, safeInt(l.dueDate, 0)) : null,
+        notes: safeBoundedStr(l.notes || "", 500, true),
+        settled: Boolean(l.settled ?? l.isSettled),
+        accountId: l.accountId ? safeId(l.accountId, "acc") : null,
+        incomeCategoryId: l.incomeCategoryId ? safeId(l.incomeCategoryId, "cat") : null,
+        expenseCategoryId: l.expenseCategoryId ? safeId(l.expenseCategoryId, "cat") : null,
+        transactionId: l.transactionId ? safeId(l.transactionId, "tx") : null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    });
+  }
+  for (const p of normData.loanPayments) {
+    const id = safeId(p.id, "pay");
+    const amt = Number(p.amount);
+    if (!(amt > 0)) continue;
+    ops.push({
+      ref: userDocRef(uid, "loan_payments", id),
+      data: {
+        userId: uid,
+        loanId: safeId(p.loanId, "loan"),
+        amount: amt,
+        timestamp: Math.max(0, safeInt(p.timestamp, Date.now())),
+        note: safeBoundedStr(p.note || "", 500, true),
+        accountId: p.accountId ? safeId(p.accountId, "acc") : null,
+        categoryId: p.categoryId ? safeId(p.categoryId, "cat") : null,
+        transactionId: p.transactionId ? safeId(p.transactionId, "tx") : null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    });
+  }
+
+  for (let i = 0; i < ops.length; i += 400) {
+    const batch = writeBatch(fbDb);
+    for (const op of ops.slice(i, i + 400)) {
+      batch.set(op.ref, op.data);
+    }
+    await batch.commit();
+  }
+}
+
+function persistLocal(markModified = true) {
+  if (markModified) {
+    state.data.schemaVersion = 5;
+    state.data.revision = (state.data.revision || 0) + 1;
+    state.data.updatedAt = Date.now();
+    state.data.exportedAt = state.data.updatedAt;
+    state.data.lastModifiedBy = state.firebaseUser ? "Firebase Cloud" : "PC Web";
+  }
+  localStorage.setItem("nivia_web_data", JSON.stringify(state.data));
+  applyTheme();
+  render();
+  if (!state.firebaseUser && markModified && state.token && state.autoSync) scheduleAutoUpload();
+}
+
+let uploadTimer = null;
+function scheduleAutoUpload() {
+  clearTimeout(uploadTimer);
+  document.getElementById("syncBadge").textContent = "Cambios por subir...";
+  uploadTimer = setTimeout(() => syncUpload(), 1200);
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.style.display = "none", 3600);
+}
+
+function fmtMoney(amount, showSign = false) {
+  const sym = state.data.currencySymbol || "$";
+  const prefix = (sym === "Bs." || sym === "S/") ? sym + " " : sym;
+  const num = Math.abs(Number(amount) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (amount < 0) return "-" + prefix + num;
+  if (showSign && amount > 0) return "+" + prefix + num;
+  return prefix + num;
+}
+
+function norm(s) { return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+function newLocalOrCloudId(prefix) {
+  if (fbDb && state.firebaseUser) {
+    return doc(collection(fbDb, "users", state.firebaseUser.uid, "transactions")).id;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+function monthRange(m, y) { return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 0, 23, 59, 59, 999).getTime()]; }
+function accountBalance(acc) {
+  const txs = state.data.transactions || [];
+  let bal = Number(acc.initialBalance) || 0;
+  for (const t of txs) {
+    if (t.type === "INCOME" && idEq(t.accountId, acc.id)) bal += t.amount;
+    else if (t.type === "EXPENSE" && idEq(t.accountId, acc.id)) bal -= t.amount;
+    else if (t.type === "TRANSFER") {
+      if (idEq(t.destinationAccountId, acc.id)) bal += t.amount;
+      if (idEq(t.accountId, acc.id)) bal -= t.amount;
+    }
+  }
+  return bal;
+}
+
+function showOriginDiagnostic(reason) {
+  const box = document.getElementById("oauthOriginHelp");
+  if (!box) return;
+  document.getElementById("oauthOriginReason").textContent =
+    reason || "Si Google bloquea el acceso desde esta URL, agrega el origen en Google Cloud Console → Credenciales → OAuth 2.0 → Orígenes autorizados de JavaScript.";
+  document.getElementById("detectedOriginCode").textContent = location.origin || location.protocol;
+  document.getElementById("detectedClientIdCode").textContent = state.clientId || "(no configurado)";
+  box.style.display = "block";
+}
+
+function copyTextValue(val, okMsg) {
+  if (!val) return toast("No hay valor para copiar");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(val).then(() => toast(okMsg)).catch(() => fallbackCopy(val, okMsg));
+  } else {
+    fallbackCopy(val, okMsg);
+  }
+}
+
+function fallbackCopy(val, okMsg) {
+  const ta = document.createElement("textarea");
+  ta.value = val;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); toast(okMsg); } catch { toast("Copia manualmente: " + val); }
+  document.body.removeChild(ta);
+}
+
+let tokenClient = null;
+function connectDrive() {
+  if (!state.clientId) {
+    showOriginDiagnostic("Falta configurar tu Google OAuth Web Client ID.");
+    return toast("Configura tu Google OAuth Client ID en Ajustes.");
+  }
+  if (!window.google || !google.accounts || !google.accounts.oauth2) return toast("Cargando Google Identity Services...");
+  try {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: state.clientId,
+      scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile",
+      callback: async (resp) => {
+        if (resp.error) {
+          showOriginDiagnostic("Google devolvió: " + resp.error + ". Verifica que este origen esté autorizado en Google Cloud.");
+          return toast("Error Google Drive: " + resp.error);
+        }
+        document.getElementById("oauthOriginHelp").style.display = "none";
+        state.token = resp.access_token;
+        await fetchProfile();
+        await syncPullOrMerge(true);
+      },
+      error_callback: (err) => {
+        const msg = err?.message || err?.type || "Ventana de Google cerrada o bloqueada";
+        showOriginDiagnostic("Detalle OAuth Drive: " + msg);
+        toast("Error OAuth Drive: " + msg);
+      }
+    });
+    tokenClient.requestAccessToken({ prompt: state.token ? "" : "consent" });
+  } catch (e) {
+    showOriginDiagnostic(e.message || "No se pudo iniciar Google Drive.");
+  }
+}
+
+async function fetchProfile() {
+  const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + state.token } });
+  if (r.ok) { const u = await r.json(); state.userEmail = u.email || "Conectado"; }
+  updateCloudStatusUi();
+}
+
+async function findDriveFile() {
+  const q = encodeURIComponent("name = '" + DRIVE_FILE_NAME + "' and trashed = false");
+  const r = await fetch("https://www.googleapis.com/drive/v3/files?q=" + q + "&fields=files(id,name,modifiedTime)&spaces=drive&orderBy=modifiedTime%20desc", {
+    headers: { Authorization: "Bearer " + state.token }
+  });
+  if (!r.ok) {
+    const errText = await r.text().catch(() => "");
+    throw new Error("Google Drive (" + r.status + "): " + (errText.slice(0, 140) || "Acceso denegado"));
+  }
+  const j = await r.json();
+  return (j.files && j.files[0]) || null;
+}
+
+async function syncPullOrMerge(initial = false) {
+  if (!state.token || state.syncing) return;
+  state.syncing = true;
+  updateCloudStatusUi();
+  try {
+    const file = await findDriveFile();
+    if (!file) {
+      await syncUpload();
+      toast("Respaldo inicial creado en Drive");
+      return;
+    }
+    state.driveFileId = file.id;
+    const dl = await fetch("https://www.googleapis.com/drive/v3/files/" + file.id + "?alt=media", {
+      headers: { Authorization: "Bearer " + state.token }
+    });
+    if (!dl.ok) throw new Error("Drive download " + dl.status);
+    const remote = await dl.json();
+    if (state.firebaseUser) {
+      await importPayloadToFirestore(state.firebaseUser.uid, remote);
+      toast("Respaldo de Drive fusionado con Firebase");
+    } else {
+      const localRev = state.data.revision || 0;
+      const remoteRev = remote.revision || 0;
+      if (initial || remoteRev > localRev || (remoteRev === localRev && (remote.updatedAt || 0) > (state.data.updatedAt || 0))) {
+        state.data = normalizePayloadShape(remote);
+        localStorage.setItem("nivia_web_data", JSON.stringify(state.data));
+        applyTheme();
+        render();
+        toast("Datos actualizados desde Google Drive");
+      } else if (localRev > remoteRev) {
+        await syncUpload();
+      } else if (!initial) {
+        toast("Todo está actualizado");
+      }
+    }
+  } catch (e) {
+    toast(e.message || "Error al sincronizar Google Drive");
+  } finally {
+    state.syncing = false;
+    updateCloudStatusUi();
+  }
+}
+
+async function syncUpload() {
+  if (!state.token) return;
+  state.syncing = true;
+  updateCloudStatusUi();
+  try {
+    const file = state.driveFileId ? { id: state.driveFileId } : await findDriveFile();
+    const meta = file ? { name: DRIVE_FILE_NAME } : { name: DRIVE_FILE_NAME, mimeType: "application/json" };
+    const boundary = "nivia_boundary_" + Date.now();
+    const body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+      JSON.stringify(meta) + "\r\n--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+      JSON.stringify(state.data) + "\r\n--" + boundary + "--";
+    const url = file
+      ? "https://www.googleapis.com/upload/drive/v3/files/" + file.id + "?uploadType=multipart&fields=id,name,modifiedTime"
+      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime";
+    const r = await fetch(url, {
+      method: file ? "PATCH" : "POST",
+      headers: { Authorization: "Bearer " + state.token, "Content-Type": "multipart/related; boundary=" + boundary },
+      body
+    });
+    if (!r.ok) throw new Error("Drive upload " + r.status);
+    const saved = await r.json();
+    state.driveFileId = saved.id;
+    toast("Respaldo subido a Google Drive");
+    render();
+  } catch (e) {
+    toast(e.message || "Error subiendo respaldo a Drive");
+  } finally {
+    state.syncing = false;
+    updateCloudStatusUi();
+  }
+}
+
+function applyTheme() {
+  const dark = state.data.themeMode === "DARK";
+  document.documentElement.classList.toggle("dark", dark);
+  document.getElementById("btnToggleTheme").textContent = dark ? "Modo claro" : "Modo oscuro";
+}
+
+function openModal(html) {
+  document.getElementById("modalContent").innerHTML = html;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); }
+document.getElementById("modalBackdrop").addEventListener("click", (e) => { if (e.target.id === "modalBackdrop") closeModal(); });
+
+function render() {
+  document.getElementById("monthLabel").textContent = MONTHS_ES[state.month - 1] + " " + state.year;
+  document.getElementById("revisionInfo").textContent = state.firebaseUser
+    ? `${state.isOnline ? "Firebase en vivo" : "Firebase offline (caché)"} · ${state.firebaseUser.email || "Sesión activa"} · Moneda: ${state.data.currencySymbol || "$"}`
+    : `Modo local · Rev. ${state.data.revision || 1} · Moneda: ${state.data.currencySymbol || "$"}`;
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === state.tab));
+  const titles = { home: "Inicio", budgets: "Presupuestos y Categorías", reports: "Reportes", loans: "Préstamos", settings: "Ajustes y Sincronización" };
+  document.getElementById("pageTitle").textContent = titles[state.tab];
+  document.getElementById("monthControls").style.display = (state.tab === "loans" || state.tab === "settings") ? "none" : "flex";
+  const showMonthArrows = state.tab !== "reports" || state.reportPreset === "MONTH";
+  document.getElementById("btnPrevMonth").style.display = showMonthArrows ? "inline-flex" : "none";
+  document.getElementById("monthLabel").style.display = showMonthArrows ? "inline-block" : "none";
+  document.getElementById("btnNextMonth").style.display = showMonthArrows ? "inline-flex" : "none";
+
+  const v = document.getElementById("view");
+  if (state.tab === "home") v.innerHTML = renderHome();
+  else if (state.tab === "budgets") v.innerHTML = renderBudgets();
+  else if (state.tab === "reports") { v.innerHTML = renderReports(); mountReportsD3Chart(); }
+  else if (state.tab === "loans") v.innerHTML = renderLoans();
+  else v.innerHTML = renderSettings();
+}
+
+function renderHome() {
+  const [ms, me] = monthRange(state.month, state.year);
+  const accMap = Object.fromEntries(state.data.accounts.map(a => [String(a.id), a]));
+  const catMap = Object.fromEntries(state.data.categories.map(c => [String(c.id), c]));
+  const monthTxs = state.data.transactions.filter(t => t.timestamp >= ms && t.timestamp <= me).sort((a, b) => b.timestamp - a.timestamp);
+  const mInc = monthTxs.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0);
+  const mExp = monthTxs.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0);
+  const totalAcc = state.data.accounts.reduce((s, a) => s + accountBalance(a), 0);
+
+  const qTokens = norm(state.search).trim().split(/\s+/).filter(Boolean);
+  const filtered = monthTxs.filter(t => {
+    if (state.txFilter !== "ALL" && t.type !== state.txFilter) return false;
+    if (state.catFilter && !idEq(t.categoryId, state.catFilter)) return false;
+    if (state.accFilter && !idEq(t.accountId, state.accFilter) && !idEq(t.destinationAccountId, state.accFilter)) return false;
+    if (!qTokens.length) return true;
+    const catName = t.type === "TRANSFER" ? "Transferencia" : (catMap[String(t.categoryId)]?.name || "");
+    const hay = [t.title, t.notes, catName, accMap[String(t.accountId)]?.name, accMap[String(t.destinationAccountId)]?.name].map(norm);
+    return qTokens.every(tok => hay.some(h => h.includes(tok)));
+  });
+
+  return `
+    <div class="card hero" style="margin-bottom:16px;">
+      <div class="row" style="justify-content:space-between;">
+        <span class="muted">Balance del mes</span>
+        <span class="muted">Total cuentas: <strong class="mono">${fmtMoney(totalAcc)}</strong></span>
+      </div>
+      <div class="mono" style="font-size:32px;font-weight:800;margin:6px 0 14px;color:${mInc - mExp >= 0 ? "var(--text)" : "var(--expense)"}">${fmtMoney(mInc - mExp, true)}</div>
+      <div class="grid-2">
+        <div class="card" style="padding:12px;"><div class="muted">Ingresos</div><div class="mono" style="font-size:18px;font-weight:700;color:var(--income)">${fmtMoney(mInc)}</div></div>
+        <div class="card" style="padding:12px;"><div class="muted">Gastos</div><div class="mono" style="font-size:18px;font-weight:700;color:var(--expense)">${fmtMoney(mExp)}</div></div>
+      </div>
+    </div>
+
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+      <h2 class="h2" style="margin:0;">Cuentas (${state.data.accounts.length})</h2>
+      <button class="btn" onclick="openAccountModal()">+ Nueva cuenta</button>
+    </div>
+    <div class="grid-3" style="margin-bottom:18px;">
+      ${state.data.accounts.map(a => {
+        const bal = accountBalance(a);
+        const sel = idEq(state.accFilter, a.id);
+        return `<div class="card" style="cursor:pointer;border-color:${sel ? "var(--accent)" : "var(--border)"}" onclick="toggleAccFilter('${escJs(a.id)}')">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${esc(a.name)}</strong>
+            <button class="btn" style="padding:4px 8px;" onclick="event.stopPropagation();openAccountModal('${escJs(a.id)}')">Editar</button>
+          </div>
+          <div class="muted" style="margin:4px 0 8px;">${a.accountType === "BANK" ? "Banco" : a.accountType === "CARD" ? "Tarjeta" : a.accountType === "SAVINGS" ? "Ahorro" : "Efectivo"}</div>
+          <div class="mono" style="font-size:18px;font-weight:700;color:${bal >= 0 ? "var(--text)" : "var(--expense)"}">${fmtMoney(bal)}</div>
+        </div>`;
+      }).join("")}
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <h2 class="h2" style="margin:0;">Movimientos (${filtered.length})</h2>
+        <div class="row" style="gap:6px;">
+          ${["ALL:Todos","EXPENSE:Gastos","INCOME:Ingresos","TRANSFER:Transferencias"].map(pair => {
+            const [k, l] = pair.split(":");
+            return `<button class="pill ${state.txFilter === k ? "active" : ""}" onclick="setTxFilter('${k}')">${l}</button>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="field"><input placeholder="Buscar por descripción, categoría o cuenta..." value="${esc(state.search)}" oninput="state.search=this.value;render();" /></div>
+      ${filtered.length === 0 ? `<div class="muted" style="padding:18px 0;text-align:center;">Sin movimientos que coincidan.</div>` : filtered.map(t => {
+        const cat = catMap[String(t.categoryId)];
+        const acc = accMap[String(t.accountId)];
+        const dest = accMap[String(t.destinationAccountId)];
+        const sub = t.type === "TRANSFER"
+          ? `${acc?.name || "Origen"} → ${dest?.name || "Destino"}`
+          : `${cat?.name || "Sin categoría"} · ${acc?.name || "Cuenta"}`;
+        const sign = t.type === "EXPENSE" ? "-" : t.type === "INCOME" ? "+" : "";
+        const col = t.type === "EXPENSE" ? "var(--expense)" : t.type === "INCOME" ? "var(--income)" : "var(--loan)";
+        return `<div class="tx-item" onclick="openTxModal('${escJs(t.id)}')">
+          <div><strong>${esc(t.title)}</strong><div class="muted">${esc(sub)} · ${new Date(t.timestamp).toLocaleDateString("es-ES")}</div></div>
+          <div class="mono" style="font-weight:700;color:${col}">${sign}${fmtMoney(t.amount)}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+}
+
+function renderBudgets() {
+  const [ms, me] = monthRange(state.month, state.year);
+  const spentMap = {};
+  for (const t of state.data.transactions) {
+    if (t.type === "EXPENSE" && t.timestamp >= ms && t.timestamp <= me && t.categoryId) {
+      const k = String(t.categoryId);
+      spentMap[k] = (spentMap[k] || 0) + t.amount;
+    }
+  }
+  const expCats = state.data.categories.filter(c => c.type === "EXPENSE");
+  const incCats = state.data.categories.filter(c => c.type === "INCOME");
+  const totalLimit = expCats.reduce((s, c) => s + (c.monthlyBudget || 0), 0);
+  const totalSpent = expCats.filter(c => c.monthlyBudget > 0).reduce((s, c) => s + (spentMap[String(c.id)] || 0), 0);
+  const totalPct = totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
+  const totalDiff = totalLimit - totalSpent;
+  const totalSaved = totalLimit > 0 && totalSpent <= totalLimit;
+
+  const renderCatCard = (c) => {
+    const spent = spentMap[String(c.id)] || 0;
+    const limit = c.monthlyBudget || 0;
+    const hasLimit = limit > 0;
+    const pct = hasLimit ? Math.round((spent / limit) * 100) : 0;
+    const barCol = pct >= 100 ? "var(--expense)" : pct >= 75 ? "var(--caution)" : "var(--income)";
+    const diff = limit - spent;
+    const isSaved = hasLimit && spent <= limit;
+    const badgeClass = !hasLimit ? "neutral" : isSaved ? "saved" : "exceeded";
+    const badgeLabel = !hasLimit ? "Sin definir" : isSaved ? "Ahorro" : "Sobrepasado";
+    const diffColor = !hasLimit ? "var(--muted)" : isSaved ? "var(--income)" : "var(--expense)";
+
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div><strong>${esc(c.name)}</strong> <span class="muted">(${c.type === "EXPENSE" ? "Gasto" : "Ingreso"})</span></div>
+        <button class="btn" style="padding:4px 8px;" onclick="openCategoryModal('${escJs(c.id)}')">Editar</button>
+      </div>
+      ${c.type === "EXPENSE" ? `
+        <div class="muted" style="margin-top:6px;">${hasLimit ? `Gastado ${fmtMoney(spent)} / Límite ${fmtMoney(limit)} (${pct}%)` : `Gastado ${fmtMoney(spent)} · Sin límite`}</div>
+        ${hasLimit ? `<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,pct)}%;background:${barCol}"></div></div>` : ""}
+        <div class="budget-compare-grid">
+          <div class="budget-compare-col">
+            <div class="budget-compare-label">Gasto actual</div>
+            <div class="budget-compare-value mono">${fmtMoney(spent)}</div>
+          </div>
+          <div class="budget-compare-col">
+            <div class="budget-compare-label">Presupuesto</div>
+            <div class="budget-compare-value mono">${hasLimit ? fmtMoney(limit) : "Sin límite"}</div>
+          </div>
+          <div class="budget-compare-col" style="text-align:right;">
+            <span class="budget-badge ${badgeClass}">${badgeLabel}</span>
+            ${hasLimit ? `<div class="mono" style="font-size:12px;font-weight:700;margin-top:3px;color:${diffColor};">${fmtMoney(Math.abs(diff))}</div>` : ""}
+          </div>
+        </div>
+      ` : `<div class="muted" style="margin-top:6px;">Categoría de ingreso</div>`}
+    </div>`;
+  };
+
+  return `
+    <div class="card hero" style="margin-bottom:16px;">
+      <div class="row" style="justify-content:space-between;">
+        <div><h2 class="h2" style="margin:0;">Resumen mensual de presupuestos</h2><div class="muted">Gastado ${fmtMoney(totalSpent)} de ${fmtMoney(totalLimit)}</div></div>
+        <div class="row"><strong class="mono">${totalPct}%</strong><button class="btn btn-primary" onclick="openCategoryModal()">+ Categoría</button></div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,totalPct)}%;background:${totalPct>=100?'var(--expense)':totalPct>=75?'var(--caution)':'var(--income)'}"></div></div>
+      ${totalLimit > 0 ? `
+        <div class="budget-compare-grid">
+          <div class="budget-compare-col">
+            <div class="budget-compare-label">Gasto actual</div>
+            <div class="budget-compare-value mono">${fmtMoney(totalSpent)}</div>
+          </div>
+          <div class="budget-compare-col">
+            <div class="budget-compare-label">Presupuesto mensual</div>
+            <div class="budget-compare-value mono">${fmtMoney(totalLimit)}</div>
+          </div>
+          <div class="budget-compare-col" style="text-align:right;">
+            <span class="budget-badge ${totalSaved ? "saved" : "exceeded"}">${totalSaved ? "Ahorro" : "Sobrepasado"}</span>
+            <div class="mono" style="font-size:12px;font-weight:700;margin-top:3px;color:${totalSaved ? "var(--income)" : "var(--expense)"};">${fmtMoney(Math.abs(totalDiff))}</div>
+          </div>
+        </div>
+      ` : ""}
+    </div>
+    <h3 class="h2" style="margin:12px 0 8px;">Gastos (${expCats.length})</h3>
+    <div class="grid-2" style="margin-bottom:18px;">
+      ${expCats.length ? expCats.map(renderCatCard).join("") : `<div class="muted">Sin categorías de gasto.</div>`}
+    </div>
+    <h3 class="h2" style="margin:12px 0 8px;">Ingresos (${incCats.length})</h3>
+    <div class="grid-2">
+      ${incCats.length ? incCats.map(renderCatCard).join("") : `<div class="muted">Sin categorías de ingreso.</div>`}
+    </div>`;
+}
+
+const REPORT_PALETTE = ["#059669", "#0284C7", "#7C3AED", "#D97706", "#E11D48", "#EA580C", "#DB2777", "#0D9488", "#475569"];
+let _lastReportChartConfig = null;
+
+function resolveSliceColor(cat, idx) {
+  if (cat && typeof cat.colorHex === "number" && Number.isFinite(cat.colorHex)) {
+    return "#" + ((cat.colorHex >>> 0) & 0xFFFFFF).toString(16).padStart(6, "0");
+  }
+  return REPORT_PALETTE[idx % REPORT_PALETTE.length];
+}
+
+function setReportSliceMode(mode) {
+  state.reportSliceMode = mode;
+  state.selectedSliceId = null;
+  render();
+}
+
+function toIsoLocalDate(ms) {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseLocalDateStart(dateStr) {
+  const parts = String(dateStr || "").split("-");
+  if (parts.length !== 3) return Date.now();
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0).getTime();
+}
+
+function parseLocalDateEnd(dateStr) {
+  const parts = String(dateStr || "").split("-");
+  if (parts.length !== 3) return Date.now();
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 23, 59, 59, 999).getTime();
+}
+
+function getReportRange() {
+  const now = new Date();
+  if (state.reportPreset === "MONTH") {
+    const [ms, me] = monthRange(state.month, state.year);
+    return {
+      startMs: ms,
+      endMs: me,
+      startInput: toIsoLocalDate(ms),
+      endInput: toIsoLocalDate(me),
+      label: `${MONTHS_ES[state.month - 1]} ${state.year}`
+    };
+  }
+  if (state.reportPreset === "7D" || state.reportPreset === "30D") {
+    const days = state.reportPreset === "7D" ? 7 : 30;
+    const endMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+    const startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1), 0, 0, 0, 0);
+    const startMs = startDate.getTime();
+    return {
+      startMs,
+      endMs,
+      startInput: toIsoLocalDate(startMs),
+      endInput: toIsoLocalDate(endMs),
+      label: `Últimos ${days} días (${toIsoLocalDate(startMs)} – ${toIsoLocalDate(endMs)})`
+    };
+  }
+  if (state.reportPreset === "YEAR") {
+    const startMs = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0).getTime();
+    const endMs = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999).getTime();
+    return {
+      startMs,
+      endMs,
+      startInput: toIsoLocalDate(startMs),
+      endInput: toIsoLocalDate(endMs),
+      label: `Año ${now.getFullYear()}`
+    };
+  }
+  const s = state.reportStartDate || toIsoLocalDate(Date.now() - 29 * 86400000);
+  const e = state.reportEndDate || toIsoLocalDate(Date.now());
+  const startRaw = parseLocalDateStart(s);
+  const endRaw = parseLocalDateEnd(e);
+  const startMs = Math.min(startRaw, endRaw);
+  const endMs = Math.max(startRaw, endRaw);
+  const startInput = toIsoLocalDate(startMs);
+  const endInput = toIsoLocalDate(endMs);
+  return {
+    startMs,
+    endMs,
+    startInput,
+    endInput,
+    label: `${startInput} – ${endInput}`
+  };
+}
+
+function setReportPreset(preset) {
+  if (preset === "CUSTOM" && state.reportPreset !== "CUSTOM") {
+    const current = getReportRange();
+    state.reportStartDate = current.startInput;
+    state.reportEndDate = current.endInput;
+  }
+  state.reportPreset = preset;
+  state.selectedSliceId = null;
+  render();
+}
+
+function setReportCustomRange(startVal, endVal) {
+  if (startVal) state.reportStartDate = startVal;
+  if (endVal) state.reportEndDate = endVal;
+  state.reportPreset = "CUSTOM";
+  state.selectedSliceId = null;
+  render();
+}
+
+function renderReports() {
+  const range = getReportRange();
+  const rangeTxs = state.data.transactions.filter(t => t.timestamp >= range.startMs && t.timestamp <= range.endMs);
+  const incTxs = rangeTxs.filter(t => t.type === "INCOME");
+  const expTxs = rangeTxs.filter(t => t.type === "EXPENSE");
+  const inc = incTxs.reduce((s, t) => s + t.amount, 0);
+  const exp = expTxs.reduce((s, t) => s + t.amount, 0);
+  const rate = inc > 0 ? Math.round(((inc - exp) / inc) * 100) : 0;
+  const catMap = Object.fromEntries(state.data.categories.map(c => [String(c.id), c]));
+
+  const buildSlices = (txs, total) => {
+    const byCat = {};
+    for (const t of txs) {
+      const cid = t.categoryId ? String(t.categoryId) : "__none__";
+      byCat[cid] = (byCat[cid] || 0) + t.amount;
+    }
+    return Object.entries(byCat)
+      .map(([id, amt], idx) => {
+        const cat = catMap[id];
+        return {
+          id,
+          name: cat?.name || "Sin categoría",
+          amt,
+          pct: total > 0 ? (amt / total) * 100 : 0,
+          color: resolveSliceColor(cat, idx)
+        };
+      })
+      .sort((a, b) => b.amt - a.amt);
+  };
+
+  const expSlices = buildSlices(expTxs, exp);
+  const incSlices = buildSlices(incTxs, inc);
+  const showingExp = state.reportSliceMode !== "INCOME";
+  const activeSlices = showingExp ? expSlices : incSlices;
+  const activeTotal = showingExp ? exp : inc;
+  _lastReportChartConfig = { slices: activeSlices, total: activeTotal, isExpense: showingExp };
+
+  return `
+    <div class="card" style="margin-bottom:16px;padding:14px 16px;">
+      <div class="row" style="justify-content:space-between;gap:10px;">
+        <div class="row" style="gap:6px;">
+          ${[["MONTH","Por mes"],["7D","7 días"],["30D","30 días"],["YEAR","Este año"],["CUSTOM","Rango personalizado"]].map(([k, lbl]) => `
+            <button class="pill ${state.reportPreset === k ? "active" : ""}" onclick="setReportPreset('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+        ${state.reportPreset !== "MONTH" ? `
+          <div class="row" style="gap:8px;align-items:flex-end;">
+            <div>
+              <label style="margin-bottom:2px;">Desde</label>
+              <input type="date" style="width:auto;padding:6px 10px;" value="${esc(range.startInput)}" onchange="setReportCustomRange(this.value, '${esc(range.endInput)}')" />
+            </div>
+            <div>
+              <label style="margin-bottom:2px;">Hasta</label>
+              <input type="date" style="width:auto;padding:6px 10px;" value="${esc(range.endInput)}" onchange="setReportCustomRange('${esc(range.startInput)}', this.value)" />
+            </div>
+          </div>
+        ` : ""}
+      </div>
+      <div class="muted" style="margin-top:8px;">Basado únicamente en tus movimientos registrados (${rangeTxs.length} · ${esc(range.label)}).</div>
+    </div>
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card"><div class="muted">Ingresos del período (${incTxs.length})</div><div class="mono" style="font-size:22px;font-weight:800;color:var(--income)">${fmtMoney(inc)}</div></div>
+      <div class="card"><div class="muted">Gastos del período (${expTxs.length})</div><div class="mono" style="font-size:22px;font-weight:800;color:var(--expense)">${fmtMoney(exp)}</div></div>
+      <div class="card"><div class="muted">Ahorro neto del período</div><div class="mono" style="font-size:22px;font-weight:800;color:${inc-exp>=0?'var(--income)':'var(--expense)'}">${fmtMoney(inc - exp)}</div></div>
+      <div class="card"><div class="muted">Tasa de ahorro</div><div class="mono" style="font-size:22px;font-weight:800;">${rate}%</div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px;">
+        <div>
+          <h2 class="h2" style="margin:0;">${showingExp ? "Distribución porcentual de gastos mensuales" : "Distribución porcentual de ingresos mensuales"}</h2>
+          <div class="muted">Gráfico circular interactivo con D3.js (${esc(range.label)}) · pasa el cursor o toca una categoría</div>
+        </div>
+        <div class="row">
+          <button class="pill ${showingExp ? "active" : ""}" onclick="setReportSliceMode('EXPENSE')">Gastos (${expTxs.length})</button>
+          <button class="pill ${!showingExp ? "active" : ""}" onclick="setReportSliceMode('INCOME')">Ingresos (${incTxs.length})</button>
+          <button class="btn" onclick="downloadCsv()">Descargar CSV</button>
+        </div>
+      </div>
+      ${activeSlices.length === 0 ? `<div class="muted" style="padding:18px 0;">No hay ${showingExp ? "gastos" : "ingresos"} registrados en ${esc(range.label)}.</div>` : `
+      <div class="d3-report-layout">
+        <div id="d3DonutChart" class="d3-donut-box"></div>
+        <div id="d3DonutLegend">
+          ${activeSlices.map(s => `
+            <div class="d3-legend-item ${String(state.selectedSliceId) === String(s.id) ? "active" : ""}" data-slice-id="${esc(String(s.id))}">
+              <div class="row" style="gap:10px;min-width:0;">
+                <span class="d3-swatch" style="background:${s.color}"></span>
+                <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.name)}</span>
+              </div>
+              <div class="row" style="gap:10px;flex-shrink:0;">
+                <span class="pill" style="cursor:default;">${s.pct.toFixed(1)}%</span>
+                <span class="mono" style="font-weight:700;">${fmtMoney(s.amt)}</span>
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>`}
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2 class="h2" style="margin:0 0 12px 0;">Gastos reales</h2>
+        ${expSlices.length === 0 ? `<div class="muted">No hay gastos en ${esc(range.label)}.</div>` : expSlices.map(s => {
+          const pct = Math.round(s.pct);
+          return `<div style="margin-bottom:10px;">
+            <div class="row" style="justify-content:space-between;"><span>${esc(s.name)}</span><span class="mono">${fmtMoney(s.amt)} (${s.pct.toFixed(1)}%)</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${s.color}"></div></div>
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="card">
+        <h2 class="h2" style="margin:0 0 12px 0;">Ingresos reales</h2>
+        ${incSlices.length === 0 ? `<div class="muted">No hay ingresos en ${esc(range.label)}.</div>` : incSlices.map(s => {
+          const pct = Math.round(s.pct);
+          return `<div style="margin-bottom:10px;">
+            <div class="row" style="justify-content:space-between;"><span>${esc(s.name)}</span><span class="mono">${fmtMoney(s.amt)} (${s.pct.toFixed(1)}%)</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${s.color}"></div></div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function mountReportsD3Chart() {
+  const container = document.getElementById("d3DonutChart");
+  const tooltip = document.getElementById("d3Tooltip");
+  if (!container || !_lastReportChartConfig || !_lastReportChartConfig.slices.length) {
+    if (tooltip) tooltip.style.display = "none";
+    return;
+  }
+  const { slices, total, isExpense } = _lastReportChartConfig;
+  const centerDefaultTitle = isExpense ? "Gasto total" : "Ingreso total";
+  const selected = slices.find(s => String(s.id) === String(state.selectedSliceId)) || null;
+  const surfaceText = getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#0F172A";
+  const mutedText = getComputedStyle(document.documentElement).getPropertyValue("--muted").trim() || "#5B6B82";
+  const strokeBg = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#FFFFFF";
+
+  const updateLegendHighlight = (activeId) => {
+    document.querySelectorAll("#d3DonutLegend .d3-legend-item").forEach(el => {
+      el.classList.toggle("active", activeId !== null && el.dataset.sliceId === String(activeId));
+    });
+  };
+
+  if (typeof window.d3 === "undefined") {
+    let startAngle = -Math.PI / 2;
+    const cx = 140, cy = 140, outerR = 116, innerR = 72;
+    const paths = slices.map(s => {
+      const sweep = (s.pct / 100) * Math.PI * 2;
+      const endAngle = startAngle + sweep;
+      const x1 = cx + outerR * Math.cos(startAngle), y1 = cy + outerR * Math.sin(startAngle);
+      const x2 = cx + outerR * Math.cos(endAngle), y2 = cy + outerR * Math.sin(endAngle);
+      const x3 = cx + innerR * Math.cos(endAngle), y3 = cy + innerR * Math.sin(endAngle);
+      const x4 = cx + innerR * Math.cos(startAngle), y4 = cy + innerR * Math.sin(startAngle);
+      const large = sweep > Math.PI ? 1 : 0;
+      const d = `M ${x1} ${y1} A ${outerR} ${outerR} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${innerR} ${innerR} 0 ${large} 0 ${x4} ${y4} Z`;
+      startAngle = endAngle;
+      return `<path d="${d}" fill="${s.color}" stroke="${strokeBg}" stroke-width="2" />`;
+    }).join("");
+    container.innerHTML = `<svg viewBox="0 0 280 280">${paths}
+      <text x="140" y="130" text-anchor="middle" fill="${mutedText}" font-size="12" font-weight="600">${esc(centerDefaultTitle)}</text>
+      <text x="140" y="154" text-anchor="middle" fill="${surfaceText}" font-size="17" font-weight="800">${esc(fmtMoney(total))}</text>
+    </svg>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  const size = 280;
+  const radius = 116;
+  const innerRadius = 72;
+  const svg = d3.select(container)
+    .append("svg")
+    .attr("viewBox", `0 0 ${size} ${size}`)
+    .attr("role", "img")
+    .attr("aria-label", isExpense ? "Gráfico circular de gastos mensuales por categoría" : "Gráfico circular de ingresos mensuales por categoría");
+
+  const g = svg.append("g").attr("transform", `translate(${size / 2},${size / 2})`);
+  const pie = d3.pie().value(d => d.amt).sort(null).padAngle(slices.length > 1 ? 0.025 : 0);
+  const arc = d3.arc().innerRadius(innerRadius).outerRadius(radius).cornerRadius(5);
+  const arcHover = d3.arc().innerRadius(innerRadius).outerRadius(radius + 7).cornerRadius(6);
+  const labelArc = d3.arc().innerRadius((innerRadius + radius) / 2).outerRadius((innerRadius + radius) / 2);
+
+  const centerTitle = g.append("text")
+    .attr("text-anchor", "middle")
+    .attr("y", -14)
+    .attr("fill", mutedText)
+    .style("font-size", "12px")
+    .style("font-weight", "600")
+    .text((selected ? selected.name : centerDefaultTitle).slice(0, 18));
+
+  const centerAmount = g.append("text")
+    .attr("text-anchor", "middle")
+    .attr("y", 10)
+    .attr("fill", surfaceText)
+    .style("font-size", "17px")
+    .style("font-weight", "800")
+    .text(fmtMoney(selected ? selected.amt : total));
+
+  const centerPct = g.append("text")
+    .attr("text-anchor", "middle")
+    .attr("y", 30)
+    .attr("fill", selected ? selected.color : mutedText)
+    .style("font-size", "12px")
+    .style("font-weight", "700")
+    .text(selected ? `${selected.pct.toFixed(1)}% del total` : `${slices.length} categorías`);
+
+  const setCenter = (slice) => {
+    const active = slice || selected;
+    centerTitle.text((active ? active.name : centerDefaultTitle).slice(0, 18));
+    centerAmount.text(fmtMoney(active ? active.amt : total));
+    centerPct
+      .attr("fill", active ? active.color : mutedText)
+      .text(active ? `${active.pct.toFixed(1)}% del total` : `${slices.length} categorías`);
+  };
+
+  const pieData = pie(slices);
+  const paths = g.selectAll("path.d3-slice")
+    .data(pieData)
+    .enter()
+    .append("path")
+    .attr("class", "d3-slice")
+    .attr("fill", d => d.data.color)
+    .attr("stroke", strokeBg)
+    .attr("stroke-width", 2)
+    .attr("opacity", d => (!selected || String(selected.id) === String(d.data.id)) ? 1 : 0.38)
+    .attr("d", d => (selected && String(selected.id) === String(d.data.id)) ? arcHover(d) : arc(d))
+    .on("mouseenter", function (event, d) {
+      d3.select(this).transition().duration(140).attr("d", arcHover(d));
+      setCenter(d.data);
+      updateLegendHighlight(d.data.id);
+      if (tooltip) {
+        tooltip.innerHTML = `<strong>${esc(d.data.name)}</strong><br/>${fmtMoney(d.data.amt)} (${d.data.pct.toFixed(1)}%)`;
+        tooltip.style.display = "block";
+        tooltip.style.left = `${event.clientX + 12}px`;
+        tooltip.style.top = `${event.clientY - 28}px`;
+      }
+    })
+    .on("mousemove", function (event) {
+      if (tooltip && tooltip.style.display === "block") {
+        tooltip.style.left = `${event.clientX + 12}px`;
+        tooltip.style.top = `${event.clientY - 28}px`;
+      }
+    })
+    .on("mouseleave", function (_, d) {
+      const keepExpanded = selected && String(selected.id) === String(d.data.id);
+      d3.select(this).transition().duration(140).attr("d", keepExpanded ? arcHover(d) : arc(d));
+      setCenter(null);
+      updateLegendHighlight(state.selectedSliceId);
+      if (tooltip) tooltip.style.display = "none";
+    })
+    .on("click", function (_, d) {
+      state.selectedSliceId = String(state.selectedSliceId) === String(d.data.id) ? null : d.data.id;
+      if (tooltip) tooltip.style.display = "none";
+      render();
+    });
+
+  g.selectAll("text.d3-pct")
+    .data(pieData.filter(d => d.data.pct >= 6))
+    .enter()
+    .append("text")
+    .attr("class", "d3-pct")
+    .attr("transform", d => `translate(${labelArc.centroid(d)})`)
+    .attr("text-anchor", "middle")
+    .attr("dy", "0.35em")
+    .attr("fill", "#FFFFFF")
+    .style("font-size", "11px")
+    .style("font-weight", "800")
+    .style("pointer-events", "none")
+    .text(d => `${Math.round(d.data.pct)}%`);
+
+  document.querySelectorAll("#d3DonutLegend .d3-legend-item").forEach(el => {
+    el.addEventListener("click", () => {
+      const id = el.dataset.sliceId;
+      state.selectedSliceId = String(state.selectedSliceId) === String(id) ? null : id;
+      render();
+    });
+    el.addEventListener("mouseenter", () => {
+      const slice = slices.find(s => String(s.id) === String(el.dataset.sliceId));
+      if (!slice) return;
+      setCenter(slice);
+      paths.attr("opacity", d => String(d.data.id) === String(slice.id) ? 1 : 0.38);
+    });
+    el.addEventListener("mouseleave", () => {
+      setCenter(null);
+      paths.attr("opacity", d => (!selected || String(selected.id) === String(d.data.id)) ? 1 : 0.38);
+    });
+  });
+}
+
+function renderLoans() {
+  const isLoanSettled = (l) => Boolean(l.settled ?? l.isSettled);
+  const toCollect = state.data.loans.filter(l => !isLoanSettled(l) && l.direction === "GRANTED").reduce((s, l) => s + Math.max(0, l.principalAmount - l.paidAmount), 0);
+  const toPay = state.data.loans.filter(l => !isLoanSettled(l) && l.direction === "RECEIVED").reduce((s, l) => s + Math.max(0, l.principalAmount - l.paidAmount), 0);
+  const loans = state.data.loans.filter(l => {
+    const settled = isLoanSettled(l);
+    if (state.loanFilter === "ALL") return !settled;
+    if (state.loanFilter === "GRANTED") return !settled && l.direction === "GRANTED";
+    if (state.loanFilter === "RECEIVED") return !settled && l.direction === "RECEIVED";
+    return settled;
+  });
+  return `
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card"><div class="muted">Por cobrar (otorgados)</div><div class="mono" style="font-size:22px;font-weight:800;color:var(--income)">${fmtMoney(toCollect)}</div></div>
+      <div class="card"><div class="muted">Por pagar (recibidos)</div><div class="mono" style="font-size:22px;font-weight:800;color:var(--expense)">${fmtMoney(toPay)}</div></div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <div class="row" style="gap:6px;">
+        ${["ALL:Activos","GRANTED:Otorgados","RECEIVED:Recibidos","SETTLED:Saldados"].map(p => {
+          const [k, l] = p.split(":");
+          return `<button class="pill ${state.loanFilter===k?'active':''}" onclick="state.loanFilter='${k}';render();">${l}</button>`;
+        }).join("")}
+      </div>
+      <button class="btn btn-primary" onclick="openLoanModal()">+ Nuevo préstamo</button>
+    </div>
+    ${loans.map(l => {
+      const rem = Math.max(0, l.principalAmount - l.paidAmount);
+      const pct = l.principalAmount > 0 ? Math.min(100, Math.round((l.paidAmount / l.principalAmount) * 100)) : 0;
+      const pays = state.data.loanPayments.filter(p => idEq(p.loanId, l.id));
+      return `<div class="card" style="margin-bottom:12px;">
+        <div class="row" style="justify-content:space-between;">
+          <div><strong>${esc(l.personName)}</strong> <span class="muted">· ${l.direction === "RECEIVED" ? "Recibido" : "Otorgado"}</span></div>
+          <div class="row">
+            <button class="btn" onclick="openPaymentModal('${escJs(l.id)}')">+ Abono</button>
+            <button class="btn" onclick="openLoanModal('${escJs(l.id)}')">Editar</button>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:6px;">Restante: <strong class="mono">${fmtMoney(rem)}</strong> de ${fmtMoney(l.principalAmount)} (${pct}%)</div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:var(--loan)"></div></div>
+        ${pays.length ? `<div class="muted">Abonos: ${pays.map(p => `${fmtMoney(p.amount)} (${new Date(p.timestamp).toLocaleDateString("es-ES")})`).join(" · ")}</div>` : ""}
+      </div>`;
+    }).join("") || `<div class="card muted">No hay préstamos en esta vista.</div>`}`;
+}
+
+function renderSettings() {
+  const currentOrigin = location.origin && location.origin !== "null" ? location.origin : location.protocol;
+  const currentHost = location.hostname || currentOrigin;
+  const activeFb = loadFirebaseConfig();
+  return `
+    <div class="grid-2">
+      <div class="card">
+        <h2 class="h2">Firebase (Sincronización en tiempo real)</h2>
+        <div class="muted" style="margin-bottom:12px;">
+          ${state.firebaseUser
+            ? `Conectado como <strong>${esc(state.firebaseUser.email || state.firebaseUser.displayName || "Usuario Google")}</strong>. Tus datos en PC y Android se actualizan al instante.`
+            : "Inicia sesión con tu misma cuenta de Google para sincronizar automáticamente con tu app Android en Firebase Firestore."}
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          ${state.firebaseUser
+            ? `<button class="btn" onclick="signOutFirebase()">Cerrar sesión Firebase</button>`
+            : `<button class="btn btn-primary" onclick="signInFirebaseGoogle()">Iniciar sesión con Google (Firebase)</button>`}
+        </div>
+        <details style="margin-top:8px;">
+          <summary class="muted" style="cursor:pointer;">Configuración Firebase Web (avanzado)</summary>
+          <div style="margin-top:10px;">
+            <div class="field"><label>Web API Key</label><input id="fbApiKeyInput" value="${esc(activeFb.apiKey)}" /></div>
+            <div class="field"><label>Web App ID</label><input id="fbAppIdInput" value="${esc(activeFb.appId)}" /></div>
+            <div class="row">
+              <button class="btn" onclick="saveCustomFirebaseConfig()">Guardar y recargar</button>
+              <button class="btn" onclick="resetCustomFirebaseConfig()">Restablecer</button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="card">
+        <h2 class="h2">Moneda principal</h2>
+        <div class="field">
+          <label>Selecciona tu divisa</label>
+          <select onchange="saveCloudSettings({currencySymbol:this.value});">
+            ${CURRENCIES.map(c => `<option value="${c.symbol}" ${state.data.currencySymbol===c.symbol?"selected":""}>${c.symbol} · ${c.name} (${c.code})</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="h2">Respaldo opcional en Google Drive</h2>
+        <div class="field">
+          <label><input type="checkbox" style="width:auto;margin-right:8px;" ${state.autoSync ? "checked" : ""} onchange="state.autoSync=this.checked;localStorage.setItem('nivia_auto_sync',this.checked);" /> Subir cambios locales automáticamente a Drive</label>
+        </div>
+        <div class="field">
+          <label>Google OAuth Web Client ID</label>
+          <input value="${esc(state.clientId)}" onchange="state.clientId=this.value.trim();localStorage.setItem('nivia_client_id',state.clientId);" />
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" onclick="connectDrive()">Conectar / Cambiar Drive</button>
+          <button class="btn" onclick="syncPullOrMerge(false)">Buscar respaldo en Drive</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="h2">Alojamiento en GitHub + Render</h2>
+        <div class="muted" style="margin-bottom:10px;">
+          Dominio web actual: <code>${esc(currentHost)}</code><br/>
+          Para iniciar sesión desde Render, agrega <code>${esc(currentHost)}</code> en Firebase Authentication → Dominios autorizados (y <code>${esc(currentOrigin)}</code> en Google Cloud si usas respaldo Drive).
+        </div>
+        <div class="row">
+          <button class="btn" onclick="copyTextValue(location.hostname || location.origin, 'Dominio copiado para Firebase')">Copiar dominio</button>
+          <button class="btn" onclick="copyTextValue(state.clientId, 'Client ID Web copiado')">Copiar Client ID</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="h2">Respaldo manual (JSON / CSV)</h2>
+        <div class="row">
+          <button class="btn" onclick="downloadJsonBackup()">Exportar JSON</button>
+          <label class="btn" style="margin:0;cursor:pointer;">Importar JSON <input type="file" accept=".json" style="display:none;" onchange="importJsonFile(event)" /></label>
+          <button class="btn" onclick="downloadCsv()">Exportar CSV</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function saveCustomFirebaseConfig() {
+  const apiKey = document.getElementById("fbApiKeyInput")?.value?.trim();
+  const appId = document.getElementById("fbAppIdInput")?.value?.trim();
+  if (!apiKey || !appId) return toast("Ingresa API Key y App ID válidos");
+  const cfg = Object.assign({}, DEFAULT_FIREBASE_CONFIG, { apiKey, appId });
+  localStorage.setItem("nivia_firebase_config", JSON.stringify(cfg));
+  location.reload();
+}
+
+function resetCustomFirebaseConfig() {
+  localStorage.removeItem("nivia_firebase_config");
+  location.reload();
+}
+
+function openTxModal(txId = null, defaultType = "EXPENSE") {
+  const tx = txId ? state.data.transactions.find(t => idEq(t.id, txId)) : null;
+  const type = tx ? tx.type : defaultType;
+  const dateStr = new Date(tx ? tx.timestamp : Date.now()).toISOString().slice(0, 10);
+  if (!state.data.accounts.length) return toast("Crea una cuenta primero.");
+  openModal(`
+    <h2 class="h2">${tx ? "Editar movimiento" : type === "TRANSFER" ? "Nueva transferencia" : "Registrar movimiento"}</h2>
+    <div class="field"><label>Tipo</label><select id="txType" onchange="toggleTxTypeFields()">
+      <option value="EXPENSE" ${type==="EXPENSE"?"selected":""}>Gasto</option>
+      <option value="INCOME" ${type==="INCOME"?"selected":""}>Ingreso</option>
+      <option value="TRANSFER" ${type==="TRANSFER"?"selected":""}>Transferencia</option>
+    </select></div>
+    <div class="field"><label>Concepto</label><input id="txTitle" value="${esc(tx?.title || (type==="TRANSFER"?"Transferencia":""))}" /></div>
+    <div class="field"><label>Monto</label><input id="txAmount" type="number" step="0.01" value="${tx?.amount || ""}" /></div>
+    <div class="field"><label>Cuenta origen</label><select id="txAcc">${state.data.accounts.map(a => `<option value="${esc(a.id)}" ${idEq(tx?.accountId, a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
+    <div class="field" id="txDestWrap"><label>Cuenta destino</label><select id="txDest">${state.data.accounts.map(a => `<option value="${esc(a.id)}" ${idEq(tx?.destinationAccountId, a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
+    <div class="field" id="txCatWrap"><label>Categoría</label><select id="txCat">${state.data.categories.map(c => `<option value="${esc(c.id)}" ${idEq(tx?.categoryId, c.id)?"selected":""}>${esc(c.name)} (${c.type==="INCOME"?"Ingreso":"Gasto"})</option>`).join("")}</select></div>
+    <div class="field"><label>Fecha</label><input id="txDate" type="date" value="${dateStr}" /></div>
+    <div class="field"><label>Notas</label><input id="txNotes" value="${esc(tx?.notes || "")}" /></div>
+    <div class="row" style="justify-content:space-between;">
+      ${tx ? `<button class="btn btn-danger" onclick="deleteTx('${escJs(tx.id)}')">Eliminar</button>` : `<span></span>`}
+      <div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveTx('${tx ? escJs(tx.id) : ""}')">Guardar</button></div>
+    </div>`);
+  toggleTxTypeFields();
+}
+function toggleTxTypeFields() {
+  const t = document.getElementById("txType").value;
+  document.getElementById("txDestWrap").style.display = t === "TRANSFER" ? "block" : "none";
+  document.getElementById("txCatWrap").style.display = t === "TRANSFER" ? "none" : "block";
+}
+async function saveTx(id) {
+  const type = document.getElementById("txType").value;
+  const amount = parseFloat(document.getElementById("txAmount").value);
+  const accountId = document.getElementById("txAcc").value;
+  const destinationAccountId = type === "TRANSFER" ? document.getElementById("txDest").value : null;
+  if (!(amount > 0)) return toast("Ingresa un monto válido");
+  if (!accountId) return toast("Selecciona una cuenta");
+  if (type === "TRANSFER" && idEq(accountId, destinationAccountId)) return toast("Elige una cuenta destino distinta");
+  const categoryId = type === "TRANSFER" ? null : (document.getElementById("txCat").value || null);
+  const title = safeBoundedStr(document.getElementById("txTitle").value || (type==="TRANSFER"?"Transferencia":"Movimiento"), 150);
+  const timestamp = safeInt(new Date(document.getElementById("txDate").value + "T12:00:00").getTime(), Date.now());
+  const notes = safeBoundedStr(document.getElementById("txNotes").value, 500, true);
+
+  closeModal();
+  if (state.firebaseUser && fbDb) {
+    const uid = state.firebaseUser.uid;
+    try {
+      const writePromise = id
+        ? updateDoc(userDocRef(uid, "transactions", id), {
+            title, amount, type, categoryId, accountId, destinationAccountId, timestamp, notes,
+            updatedAt: serverTimestamp()
+          })
+        : setDoc(userDocRef(uid, "transactions", newLocalOrCloudId("tx")), {
+            userId: uid, title, amount, type, categoryId, accountId, destinationAccountId, timestamp, notes,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+      await runFirestoreWrite(writePromise, "Movimiento guardado en Firebase", "Movimiento guardado offline (se sincronizará al reconectar)");
+    } catch (e) {
+      toast("Error al guardar en Firebase: " + (e?.message || e));
+    }
+    return;
+  }
+
+  const item = { id: id || newLocalOrCloudId("tx"), title, amount, type, categoryId, accountId, destinationAccountId, timestamp, notes };
+  if (id) state.data.transactions = state.data.transactions.map(x => idEq(x.id, id) ? item : x);
+  else state.data.transactions.push(item);
+  persistLocal();
+}
+async function deleteTx(id) {
+  closeModal();
+  if (state.firebaseUser && fbDb) {
+    try {
+      await runFirestoreWrite(
+        deleteDoc(userDocRef(state.firebaseUser.uid, "transactions", id)),
+        "Movimiento eliminado",
+        "Eliminado offline (se sincronizará al reconectar)"
+      );
+    } catch (e) { toast("Error eliminando: " + (e?.message || e)); }
+    return;
+  }
+  state.data.transactions = state.data.transactions.filter(x => !idEq(x.id, id));
+  persistLocal();
+}
+
+function openAccountModal(accId = null) {
+  const a = accId ? state.data.accounts.find(x => idEq(x.id, accId)) : null;
+  openModal(`
+    <h2 class="h2">${a ? "Editar cuenta" : "Nueva cuenta"}</h2>
+    <div class="field"><label>Nombre</label><input id="accName" value="${esc(a?.name || "")}" /></div>
+    <div class="field"><label>Tipo</label><select id="accType">
+      ${[["CASH","Efectivo"],["BANK","Banco"],["CARD","Tarjeta"],["SAVINGS","Ahorro"]].map(([k,l])=>`<option value="${k}" ${a?.accountType===k?"selected":""}>${l}</option>`).join("")}
+    </select></div>
+    <div class="field"><label>Saldo inicial</label><input id="accBal" type="number" step="0.01" value="${a?.initialBalance ?? 0}" /></div>
+    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveAccount('${a ? escJs(a.id) : ""}')">Guardar</button></div>`);
+}
+async function saveAccount(id) {
+  const name = safeBoundedStr(document.getElementById("accName").value, 100, true);
+  if (!name) return toast("Ingresa un nombre");
+  const accountType = document.getElementById("accType").value;
+  const initialBalance = parseFloat(document.getElementById("accBal").value) || 0;
+  const existing = id ? state.data.accounts.find(x => idEq(x.id, id)) : null;
+  const colorHex = safeInt(existing?.colorHex, 0xFF0EA5E9);
+  const iconKey = existing?.iconKey || "bank";
+  const defaultAccount = Boolean(existing?.defaultAccount ?? existing?.isDefault);
+
+  closeModal();
+  if (state.firebaseUser && fbDb) {
+    const uid = state.firebaseUser.uid;
+    try {
+      const writePromise = id
+        ? updateDoc(userDocRef(uid, "accounts", id), {
+            name, accountType, initialBalance, colorHex, iconKey, defaultAccount,
+            updatedAt: serverTimestamp()
+          })
+        : setDoc(userDocRef(uid, "accounts", newLocalOrCloudId("acc")), {
+            userId: uid, name, accountType, initialBalance, colorHex, iconKey, defaultAccount,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+      await runFirestoreWrite(writePromise, "Cuenta guardada en Firebase", "Cuenta guardada offline (se sincronizará al reconectar)");
+    } catch (e) { toast("Error guardando cuenta: " + (e?.message || e)); }
+    return;
+  }
+
+  const item = { id: id || newLocalOrCloudId("acc"), name, accountType, initialBalance, colorHex, iconKey, defaultAccount, isDefault: defaultAccount, createdAt: existing?.createdAt || Date.now() };
+  if (id) state.data.accounts = state.data.accounts.map(x => idEq(x.id, id) ? item : x);
+  else state.data.accounts.push(item);
+  persistLocal();
+}
+
+function openCategoryModal(catId = null) {
+  const c = catId ? state.data.categories.find(x => idEq(x.id, catId)) : null;
+  openModal(`
+    <h2 class="h2">${c ? "Editar categoría" : "Nueva categoría"}</h2>
+    <div class="field"><label>Nombre</label><input id="catName" value="${esc(c?.name || "")}" /></div>
+    <div class="field"><label>Tipo</label><select id="catType"><option value="EXPENSE" ${c?.type!=="INCOME"?"selected":""}>Gasto</option><option value="INCOME" ${c?.type==="INCOME"?"selected":""}>Ingreso</option></select></div>
+    <div class="field"><label>Presupuesto mensual</label><input id="catBudget" type="number" step="0.01" value="${c?.monthlyBudget ?? 0}" /></div>
+    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveCategory('${c ? escJs(c.id) : ""}')">Guardar</button></div>`);
+}
+async function saveCategory(id) {
+  const name = safeBoundedStr(document.getElementById("catName").value, 100, true);
+  if (!name) return toast("Ingresa un nombre");
+  const type = document.getElementById("catType").value === "INCOME" ? "INCOME" : "EXPENSE";
+  const monthlyBudget = Math.max(0, parseFloat(document.getElementById("catBudget").value) || 0);
+  const existing = id ? state.data.categories.find(x => idEq(x.id, id)) : null;
+  const colorHex = safeInt(existing?.colorHex, 0xFF059669);
+  const iconKey = existing?.iconKey || "category";
+  const defaultCategory = Boolean(existing?.defaultCategory ?? existing?.isDefault);
+
+  closeModal();
+  if (state.firebaseUser && fbDb) {
+    const uid = state.firebaseUser.uid;
+    try {
+      const writePromise = id
+        ? updateDoc(userDocRef(uid, "categories", id), {
+            name, colorHex, iconKey, type, monthlyBudget, defaultCategory,
+            updatedAt: serverTimestamp()
+          })
+        : setDoc(userDocRef(uid, "categories", newLocalOrCloudId("cat")), {
+            userId: uid, name, colorHex, iconKey, type, monthlyBudget, defaultCategory,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+      await runFirestoreWrite(writePromise, "Categoría guardada en Firebase", "Categoría guardada offline (se sincronizará al reconectar)");
+    } catch (e) { toast("Error guardando categoría: " + (e?.message || e)); }
+    return;
+  }
+
+  const item = { id: id || newLocalOrCloudId("cat"), name, type, monthlyBudget, colorHex, iconKey, defaultCategory, isDefault: defaultCategory, createdAt: existing?.createdAt || Date.now() };
+  if (id) state.data.categories = state.data.categories.map(x => idEq(x.id, id) ? item : x);
+  else state.data.categories.push(item);
+  persistLocal();
+}
+
+function openLoanModal(loanId = null) {
+  const l = loanId ? state.data.loans.find(x => idEq(x.id, loanId)) : null;
+  if (!state.data.accounts.length) return toast("Crea una cuenta primero.");
+  openModal(`
+    <h2 class="h2">${l ? "Editar préstamo" : "Nuevo préstamo"}</h2>
+    <div class="field"><label>Persona o entidad</label><input id="loanPerson" value="${esc(l?.personName || "")}" /></div>
+    <div class="field"><label>Tipo</label><select id="loanDir"><option value="GRANTED" ${l?.direction!=="RECEIVED"?"selected":""}>Otorgado (me deben)</option><option value="RECEIVED" ${l?.direction==="RECEIVED"?"selected":""}>Recibido (debo)</option></select></div>
+    <div class="field"><label>Monto</label><input id="loanAmt" type="number" step="0.01" value="${l?.principalAmount || ""}" /></div>
+    <div class="field"><label>Cuenta vinculada</label><select id="loanAcc">${state.data.accounts.map(a=>`<option value="${esc(a.id)}" ${idEq(l?.accountId, a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
+    <div class="row" style="justify-content:space-between;">
+      ${l ? `<button class="btn btn-danger" onclick="deleteLoan('${escJs(l.id)}')">Eliminar</button>` : `<span></span>`}
+      <div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveLoan('${l ? escJs(l.id) : ""}')">Guardar</button></div>
+    </div>`);
+}
+async function saveLoan(id) {
+  const personName = safeBoundedStr(document.getElementById("loanPerson").value, 120, true);
+  const principalAmount = parseFloat(document.getElementById("loanAmt").value);
+  if (!personName || !(principalAmount > 0)) return toast("Completa persona y monto");
+  const direction = document.getElementById("loanDir").value === "RECEIVED" ? "RECEIVED" : "GRANTED";
+  const accountId = document.getElementById("loanAcc").value || null;
+  const existing = id ? state.data.loans.find(x => idEq(x.id, id)) : null;
+  const isRec = direction === "RECEIVED";
+  const incCat = isRec ? (
+    state.data.categories.find(c => c.type === "INCOME" && c.name.toLowerCase() === "préstamo recibido")?.id ||
+    state.data.categories.find(c => c.type === "INCOME")?.id || null
+  ) : null;
+  const expCat = !isRec ? (
+    state.data.categories.find(c => c.type === "EXPENSE" && c.name.toLowerCase() === "préstamo otorgado")?.id ||
+    state.data.categories.find(c => c.type === "EXPENSE")?.id || null
+  ) : null;
+  const loanId = id || newLocalOrCloudId("loan");
+  const txId = existing?.transactionId || newLocalOrCloudId("tx");
+  const loanDate = safeInt(existing?.loanDate ?? existing?.createdAt, Date.now());
+  const paidAmount = Math.max(0, Number(existing?.paidAmount) || 0);
+  const settled = Boolean(existing?.settled ?? existing?.isSettled);
+  const txTitle = safeBoundedStr((isRec ? "Préstamo recibido: " : "Préstamo otorgado: ") + personName, 150);
+
+  closeModal();
+  if (state.firebaseUser && fbDb) {
+    const uid = state.firebaseUser.uid;
+    try {
+      const batch = writeBatch(fbDb);
+      if (accountId) {
+        const txPayload = {
+          title: txTitle,
+          amount: principalAmount,
+          type: isRec ? "INCOME" : "EXPENSE",
+          categoryId: isRec ? incCat : expCat,
+          accountId,
+          destinationAccountId: null,
+          timestamp: loanDate,
+          notes: safeBoundedStr(existing?.notes || "", 500, true),
+          updatedAt: serverTimestamp()
+        };
+        if (existing?.transactionId) {
+          batch.update(userDocRef(uid, "transactions", txId), txPayload);
+        } else {
+          batch.set(userDocRef(uid, "transactions", txId), {
+            ...txPayload,
+            userId: uid,
+            createdAt: serverTimestamp()
+          });
+        }
+      }
+      const loanPayload = {
+        personName,
+        direction,
+        principalAmount,
+        paidAmount,
+        loanDate,
+        dueDate: existing?.dueDate != null ? safeInt(existing.dueDate, 0) : null,
+        notes: safeBoundedStr(existing?.notes || "", 500, true),
+        settled,
+        accountId,
+        incomeCategoryId: incCat,
+        expenseCategoryId: expCat,
+        transactionId: accountId ? txId : existing?.transactionId || null,
+        updatedAt: serverTimestamp()
+      };
+      if (id) {
+        batch.update(userDocRef(uid, "loans", loanId), loanPayload);
+      } else {
+        batch.set(userDocRef(uid, "loans", loanId), {
+          ...loanPayload,
+          userId: uid,
+          createdAt: serverTimestamp()
+        });
+      }
+      await runFirestoreWrite(batch.commit(), "Préstamo guardado en Firebase", "Préstamo guardado offline (se sincronizará al reconectar)");
+    } catch (e) { toast("Error guardando préstamo: " + (e?.message || e)); }
+    return;
+  }
+
+  const txObj = {
+    id: txId,
+    title: txTitle,
+    amount: principalAmount, type: isRec ? "INCOME" : "EXPENSE",
+    categoryId: isRec ? incCat : expCat, accountId, destinationAccountId: null,
+    timestamp: loanDate, notes: existing?.notes || ""
+  };
+  if (existing?.transactionId) state.data.transactions = state.data.transactions.map(t => idEq(t.id, txId) ? txObj : t);
+  else state.data.transactions.push(txObj);
+  const loanObj = {
+    id: loanId, personName, direction, principalAmount,
+    paidAmount, loanDate, createdAt: loanDate, dueDate: existing?.dueDate || null,
+    notes: existing?.notes || "", settled, isSettled: settled, accountId,
+    incomeCategoryId: incCat, expenseCategoryId: expCat, transactionId: txId
+  };
+  if (id) state.data.loans = state.data.loans.map(x => idEq(x.id, id) ? loanObj : x);
+  else state.data.loans.push(loanObj);
+  persistLocal();
+}
+async function deleteLoan(id) {
+  const l = state.data.loans.find(x => idEq(x.id, id));
+  const relatedPays = state.data.loanPayments.filter(p => idEq(p.loanId, id));
+  const txIds = new Set(relatedPays.map(p => p.transactionId).filter(Boolean).map(String));
+  if (l?.transactionId) txIds.add(String(l.transactionId));
+  closeModal();
+
+  if (state.firebaseUser && fbDb) {
+    const uid = state.firebaseUser.uid;
+    try {
+      const batch = writeBatch(fbDb);
+      batch.delete(userDocRef(uid, "loans", id));
+      for (const p of relatedPays) batch.delete(userDocRef(uid, "loan_payments", p.id));
+      for (const txId of txIds) batch.delete(userDocRef(uid, "transactions", txId));
+      await runFirestoreWrite(batch.commit(), "Préstamo eliminado", "Préstamo eliminado offline (se sincronizará al reconectar)");
+    } catch (e) { toast("Error eliminando préstamo: " + (e?.message || e)); }
+    return;
+  }
+
+  state.data.transactions = state.data.transactions.filter(t => !txIds.has(String(t.id)));
+  state.data.loanPayments = state.data.loanPayments.filter(p => !idEq(p.loanId, id));
+  state.data.loans = state.data.loans.filter(x => !idEq(x.id, id));
+  persistLocal();
+}
+
+function openPaymentModal(loanId) {
+  const today = new Date().toISOString().slice(0, 10);
+  const l = state.data.loans.find(x => idEq(x.id, loanId));
+  if (!l || !state.data.accounts.length) return;
+  const isRec = l.direction === "RECEIVED";
+  const matchType = isRec ? "EXPENSE" : "INCOME";
+  const cats = state.data.categories.filter(c => c.type === matchType);
+  const defaultCatId = (isRec
+    ? cats.find(c => c.name.toLowerCase() === "pago de préstamos")?.id
+    : cats.find(c => c.name.toLowerCase().includes("préstamo"))?.id) || cats[0]?.id || "";
+  openModal(`
+    <h2 class="h2">Registrar abono</h2>
+    <div class="field"><label>Monto del abono</label><input id="payAmt" type="number" step="0.01" /></div>
+    <div class="field"><label>Fecha de abono</label><input id="payDate" type="date" value="${today}" /></div>
+    <div class="field"><label>Cuenta</label><select id="payAcc">${state.data.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>${isRec ? "Categoría de gasto" : "Categoría de ingreso"}</label><select id="payCat">${cats.map(c=>`<option value="${esc(c.id)}" ${idEq(c.id, defaultCatId)?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="savePayment('${escJs(loanId)}')">Guardar</button></div>`);
+}
+async function savePayment(loanId) {
+  const amt = parseFloat(document.getElementById("payAmt").value);
+  if (!(amt > 0)) return toast("Monto inválido");
+  const l = state.data.loans.find(x => idEq(x.id, loanId));
+  if (!l) return;
+  const accId = document.getElementById("payAcc").value || null;
+  const ts = safeInt(new Date(document.getElementById("payDate").value + "T12:00:00").getTime(), Date.now());
+  const isRec = l.direction === "RECEIVED";
+  const selectedPayCat = document.getElementById("payCat")?.value || null;
+  const catId = selectedPayCat || (isRec ? l.expenseCategoryId : l.incomeCategoryId) || state.data.categories.find(c => c.type === (isRec ? "EXPENSE" : "INCOME"))?.id || null;
+  const txId = newLocalOrCloudId("tx");
+  const payId = newLocalOrCloudId("pay");
+  const newPaid = Math.min(l.principalAmount, (l.paidAmount || 0) + amt);
+  const newSettled = newPaid >= l.principalAmount - 0.005;
+
+  closeModal();
+  if (state.firebaseUser && fbDb) {
+    const uid = state.firebaseUser.uid;
+    try {
+      const batch = writeBatch(fbDb);
+      if (accId) {
+        batch.set(userDocRef(uid, "transactions", txId), {
+          userId: uid,
+          title: safeBoundedStr((isRec ? "Pago préstamo: " : "Cobro préstamo: ") + l.personName, 150),
+          amount: amt,
+          type: isRec ? "EXPENSE" : "INCOME",
+          categoryId: catId,
+          accountId: accId,
+          destinationAccountId: null,
+          timestamp: ts,
+          notes: "",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      }
+      batch.set(userDocRef(uid, "loan_payments", payId), {
+        userId: uid,
+        loanId: l.id,
+        amount: amt,
+        timestamp: ts,
+        note: "",
+        accountId: accId,
+        categoryId: catId,
+        transactionId: accId ? txId : null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      batch.update(userDocRef(uid, "loans", l.id), {
+        paidAmount: newPaid,
+        settled: newSettled,
+        updatedAt: serverTimestamp()
+      });
+      await runFirestoreWrite(batch.commit(), "Abono registrado en Firebase", "Abono guardado offline (se sincronizará al reconectar)");
+    } catch (e) { toast("Error registrando abono: " + (e?.message || e)); }
+    return;
+  }
+
+  state.data.transactions.push({ id: txId, title: (isRec ? "Pago préstamo: " : "Cobro préstamo: ") + l.personName, amount: amt, type: isRec ? "EXPENSE" : "INCOME", categoryId: catId, accountId: accId, destinationAccountId: null, timestamp: ts, notes: "" });
+  state.data.loanPayments.push({ id: payId, loanId: l.id, amount: amt, timestamp: ts, note: "", accountId: accId, categoryId: catId, transactionId: txId });
+  l.paidAmount = newPaid;
+  l.settled = newSettled;
+  l.isSettled = newSettled;
+  persistLocal();
+}
+
+function downloadJsonBackup() {
+  const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = DRIVE_FILE_NAME; a.click();
+}
+function importJsonFile(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    try {
+      const parsed = normalizePayloadShape(JSON.parse(r.result));
+      if (state.firebaseUser && fbDb) {
+        await importPayloadToFirestore(state.firebaseUser.uid, parsed);
+        toast("Respaldo importado a Firebase");
+      } else {
+        state.data = parsed;
+        persistLocal(false);
+        toast("Respaldo importado");
+      }
+    } catch { toast("JSON inválido"); }
+  };
+  r.readAsText(f);
+}
+function downloadCsv() {
+  const range = getReportRange();
+  const catMap = Object.fromEntries(state.data.categories.map(c => [String(c.id), c.name]));
+  const rows = [["Fecha","Tipo","Categoría","Concepto","Monto"]];
+  const txs = state.tab === "reports"
+    ? state.data.transactions.filter(t => t.timestamp >= range.startMs && t.timestamp <= range.endMs)
+    : state.data.transactions;
+  for (const t of txs) {
+    const cat = t.type === "TRANSFER" ? "Transferencia" : (catMap[String(t.categoryId)] || "Sin categoría");
+    rows.push([
+      new Date(t.timestamp).toISOString().slice(0,10),
+      t.type,
+      '"' + cat.replace(/"/g,'""') + '"',
+      '"' + (t.title||"").replace(/"/g,'""') + '"',
+      t.amount.toFixed(2)
+    ]);
+  }
+  const blob = new Blob(["\uFEFF" + rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "nivia_reporte.csv"; a.click();
+}
+
+function setTxFilter(f) { state.txFilter = f; render(); }
+function toggleAccFilter(id) { state.accFilter = idEq(state.accFilter, id) ? null : id; render(); }
+function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function escJs(s) { return String(s ?? "").replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,"&quot;"); }
+
+Object.assign(window, {
+  state,
+  signInFirebaseGoogle,
+  signOutFirebase,
+  saveCloudSettings,
+  saveCustomFirebaseConfig,
+  resetCustomFirebaseConfig,
+  connectDrive,
+  syncPullOrMerge,
+  copyTextValue,
+  setTxFilter,
+  toggleAccFilter,
+  setReportSliceMode,
+  setReportPreset,
+  setReportCustomRange,
+  openTxModal,
+  toggleTxTypeFields,
+  saveTx,
+  deleteTx,
+  openAccountModal,
+  saveAccount,
+  openCategoryModal,
+  saveCategory,
+  openLoanModal,
+  saveLoan,
+  deleteLoan,
+  openPaymentModal,
+  savePayment,
+  downloadJsonBackup,
+  importJsonFile,
+  downloadCsv,
+  openModal,
+  closeModal,
+  render
+});
+
+window.addEventListener("online", () => {
+  state.isOnline = true;
+  updateCloudStatusUi();
+  if (state.tab) render();
+  if (state.firebaseUser && !seedAttemptedForUid) ensureUserSeededInFirestore(state.firebaseUser.uid);
+  toast("Conexión restablecida · Sincronizando cambios");
+});
+window.addEventListener("offline", () => {
+  state.isOnline = false;
+  updateCloudStatusUi();
+  if (state.tab) render();
+  toast("Sin conexión · Modo offline activo");
+});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => { state.tab = b.dataset.tab; render(); }));
+document.getElementById("btnPrevMonth").addEventListener("click", () => { state.month--; if (state.month < 1) { state.month = 12; state.year--; } render(); });
+document.getElementById("btnNextMonth").addEventListener("click", () => { state.month++; if (state.month > 12) { state.month = 1; state.year++; } render(); });
+document.getElementById("btnNewTx").addEventListener("click", () => openTxModal(null, "EXPENSE"));
+document.getElementById("btnNewTransfer").addEventListener("click", () => openTxModal(null, "TRANSFER"));
+document.getElementById("btnAuthFirebase").addEventListener("click", signInFirebaseGoogle);
+document.getElementById("btnSignOutFirebase").addEventListener("click", signOutFirebase);
+document.getElementById("btnAuthDrive").addEventListener("click", connectDrive);
+document.getElementById("btnSyncNow").addEventListener("click", () => syncPullOrMerge(false));
+document.getElementById("btnToggleTheme").addEventListener("click", () => {
+  const next = state.data.themeMode === "DARK" ? "LIGHT" : "DARK";
+  saveCloudSettings({ themeMode: next });
+});
+if (location.protocol === "file:") document.getElementById("protocolWarning").style.display = "block";
+applyTheme();
+updateCloudStatusUi();
+render();
+initFirebaseEngine();
+</script>
+</body>
+</html>

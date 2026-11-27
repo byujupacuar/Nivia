@@ -1,0 +1,6 @@
+{
+  "name": "Nivia",
+  "description": "Control de gastos personal minimalista con categorías personalizadas, presupuestos por categoría, préstamos recibidos y otorgados, reportes gráficos mensuales, exportación CSV, modo oscuro y sincronización con Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

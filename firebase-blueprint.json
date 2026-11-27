@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "Account": {
+      "description": "Financial account belonging to a user (cash, bank, card, savings, other).",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Display name of the account." },
+        "accountType": { "type": "string", "enum": ["CASH", "BANK", "CARD", "SAVINGS", "OTHER"] },
+        "initialBalance": { "type": "number", "description": "Opening balance of the account." },
+        "colorHex": { "type": "integer", "description": "ARGB color integer stored as 64-bit integer." },
+        "iconKey": { "type": "string", "description": "Icon identifier for UI mapping." },
+        "defaultAccount": { "type": "boolean", "description": "Whether this is a default seeded account." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "accountType", "initialBalance", "colorHex", "iconKey", "defaultAccount", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "description": "Expense or income category with optional monthly budget limit.",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Category display name." },
+        "colorHex": { "type": "integer", "description": "ARGB color integer." },
+        "iconKey": { "type": "string", "description": "Icon identifier." },
+        "type": { "type": "string", "enum": ["EXPENSE", "INCOME"] },
+        "monthlyBudget": { "type": "number", "description": "Monthly spending cap for expense categories (>= 0)." },
+        "defaultCategory": { "type": "boolean", "description": "Whether this is a default seeded category." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "colorHex", "iconKey", "type", "monthlyBudget", "defaultCategory", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "description": "User financial movement: expense, income, or single-record account transfer.",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Concept or description." },
+        "amount": { "type": "number", "description": "Positive movement amount." },
+        "type": { "type": "string", "enum": ["EXPENSE", "INCOME", "TRANSFER"] },
+        "categoryId": { "type": ["string", "null"], "description": "Category document ID, null for transfers." },
+        "accountId": { "type": "string", "description": "Source or affected account document ID." },
+        "destinationAccountId": { "type": ["string", "null"], "description": "Destination account document ID for transfers." },
+        "timestamp": { "type": "integer", "description": "Transaction epoch millis." },
+        "notes": { "type": "string", "description": "Optional notes." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "amount", "type", "categoryId", "accountId", "destinationAccountId", "timestamp", "notes", "createdAt", "updatedAt"]
+    },
+    "Loan": {
+      "description": "Granted or received personal loan tracked against accounts.",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "personName": { "type": "string", "description": "Borrower or lender name." },
+        "direction": { "type": "string", "enum": ["GRANTED", "RECEIVED"] },
+        "principalAmount": { "type": "number", "description": "Total principal amount (> 0)." },
+        "paidAmount": { "type": "number", "description": "Cumulative paid amount (>= 0)." },
+        "loanDate": { "type": "integer", "description": "Loan origination date epoch millis." },
+        "dueDate": { "type": ["integer", "null"], "description": "Optional due date epoch millis." },
+        "notes": { "type": "string" },
+        "settled": { "type": "boolean" },
+        "accountId": { "type": ["string", "null"] },
+        "incomeCategoryId": { "type": ["string", "null"] },
+        "expenseCategoryId": { "type": ["string", "null"] },
+        "transactionId": { "type": ["string", "null"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "personName", "direction", "principalAmount", "paidAmount", "loanDate", "dueDate", "notes", "settled", "accountId", "incomeCategoryId", "expenseCategoryId", "transactionId", "createdAt", "updatedAt"]
+    },
+    "LoanPayment": {
+      "description": "Installment or payment recorded against a loan.",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "loanId": { "type": "string", "description": "Parent loan document ID." },
+        "amount": { "type": "number", "description": "Positive payment amount." },
+        "timestamp": { "type": "integer", "description": "Payment date epoch millis." },
+        "note": { "type": "string" },
+        "accountId": { "type": ["string", "null"] },
+        "categoryId": { "type": ["string", "null"] },
+        "transactionId": { "type": ["string", "null"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "loanId", "amount", "timestamp", "note", "accountId", "categoryId", "transactionId", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "description": "Cloud-synced user preferences (currency, theme, companion URL).",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "currencySymbol": { "type": "string" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "pcWebAppUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "currencySymbol", "themeMode", "pcWebAppUrl", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": "Account",
+      "description": "User-owned financial accounts."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "User-owned expense and income categories."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User-owned income, expense, and transfer movements."
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": "Loan",
+      "description": "User-owned granted and received loans."
+    },
+    "/users/{userId}/loan_payments/{paymentId}": {
+      "schema": "LoanPayment",
+      "description": "User-owned loan installment payments."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": "UserSettings",
+      "description": "User-owned preferences document."
+    }
+  }
+}
