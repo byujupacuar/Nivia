@@ -4,20 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nivia Web — Finanzas Personales</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23121D2F'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='34' fill='%2338BDF8'%3EN%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" href="./nivia-icon.png" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
   <style>
     :root {
-      --bg: #F4F7FA; --surface: #FFFFFF; --surface-2: #EEF2F7; --border: #DCE3EC;
-      --text: #0F172A; --muted: #5B6B82; --primary: #121D2F; --primary-fg: #FFFFFF;
-      --accent: #0EA5E9; --income: #059669; --expense: #DC2626; --caution: #D97706; --loan: #7C3AED;
+      --bg: #F6F8FA; --surface: #FFFFFF; --surface-2: #EEF2F6; --border: #E2E8F0;
+      --text: #0F172A; --muted: #64748B; --primary: #059669; --primary-fg: #FFFFFF;
+      --accent: #059669; --income: #059669; --expense: #E11D48; --caution: #D97706; --loan: #0284C7;
       --radius: 14px; --shadow: 0 4px 18px rgba(15,23,42,0.06);
     }
     html.dark {
-      --bg: #0B121E; --surface: #121D2F; --surface-2: #1A2940; --border: #25364F;
-      --text: #F1F5F9; --muted: #94A3B8; --primary: #38BDF8; --primary-fg: #08121E;
-      --accent: #38BDF8; --income: #34D399; --expense: #F87171; --caution: #FBBF24; --loan: #A78BFA;
+      --bg: #0B1120; --surface: #131C2E; --surface-2: #1E293B; --border: #283548;
+      --text: #F1F5F9; --muted: #94A3B8; --primary: #34D399; --primary-fg: #022C22;
+      --accent: #34D399; --income: #34D399; --expense: #FB7185; --caution: #FBBF24; --loan: #38BDF8;
       --shadow: 0 6px 24px rgba(0,0,0,0.35);
     }
     * { box-sizing: border-box; }
@@ -25,7 +25,7 @@
     .app { display: grid; grid-template-columns: 256px 1fr; min-height: 100vh; }
     .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; height: 100vh; }
     .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
-    .logo { width: 38px; height: 38px; border-radius: 10px; background: #121D2F; color: #38BDF8; display: grid; place-items: center; font-weight: 800; font-size: 18px; border: 1px solid #263B59; }
+    .logo { width: 42px; height: 42px; border-radius: 12px; object-fit: cover; background: #0B1120; border: 1px solid #283548; box-shadow: 0 5px 16px rgba(15,23,42,0.14); }
     .nav-btn { width: 100%; border: 0; background: transparent; color: var(--muted); padding: 11px 12px; border-radius: 10px; text-align: left; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px; }
     .nav-btn:hover { background: var(--surface-2); color: var(--text); }
     .nav-btn.active { background: var(--primary); color: var(--primary-fg); }
@@ -41,7 +41,8 @@
     .h1 { font-size: 24px; font-weight: 800; margin: 0; }
     .h2 { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
     .muted { color: var(--muted); font-size: 13px; }
-    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); min-height: 40px; padding: 9px 14px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: transform .12s ease, background .12s ease, border-color .12s ease; }
+    .btn:active { transform: scale(.98); }
     .btn:hover { filter: brightness(0.97); }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
@@ -57,9 +58,34 @@
     .progress-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
     .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 8px; cursor: pointer; }
     .tx-item:hover { border-color: var(--accent); }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.6); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.6); display: none; align-items: flex-end; justify-content: center; padding: 16px; z-index: 50; }
     .modal-backdrop.open { display: flex; }
-    .modal { width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    .modal { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 24px 24px 16px 16px; padding: 10px 22px 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    .sheet-handle { width: 40px; height: 4px; border-radius: 999px; background: var(--border); margin: 2px auto 10px; }
+    .sheet-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .sheet-header .h2 { margin:0; font-size:20px; }
+    .sheet-icon { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--surface-2); color:var(--accent); flex-shrink:0; }
+    .sheet-icon svg { width:20px; height:20px; }
+    .field input, .field select { min-height:44px; border-radius:12px; background:var(--surface); }
+    .field input:focus, .field select:focus { outline:2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-color:var(--accent); }
+    .type-segment { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+    .type-segment.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .type-btn { border:1px solid var(--border); background:var(--surface); color:var(--muted); min-height:48px; border-radius:12px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px; }
+    .type-btn svg { width:18px; height:18px; }
+    .type-btn.expense.active { border-color:var(--expense); background:color-mix(in srgb,var(--expense) 12%,var(--surface)); color:var(--expense); }
+    .type-btn.income.active { border-color:var(--income); background:color-mix(in srgb,var(--income) 12%,var(--surface)); color:var(--income); }
+    .type-btn.transfer.active, .type-btn.loan-granted.active { border-color:var(--loan); background:color-mix(in srgb,var(--loan) 12%,var(--surface)); color:var(--loan); }
+    .type-btn.loan-received.active { border-color:#7C3AED; background:color-mix(in srgb,#7C3AED 12%,var(--surface)); color:#7C3AED; }
+    .choice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:8px; }
+    .choice-btn { min-width:0; min-height:58px; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:12px; padding:8px 10px; cursor:pointer; display:flex; align-items:center; gap:9px; text-align:left; font-weight:700; }
+    .choice-btn:hover { border-color:var(--accent); }
+    .choice-btn.active { border-width:2px; background:var(--surface-2); }
+    .choice-icon { width:38px; height:38px; border-radius:10px; display:grid; place-items:center; flex-shrink:0; font-size:17px; background:color-mix(in srgb,var(--choice-color) 14%,var(--surface)); color:var(--choice-color); }
+    .choice-name { min-width:0; white-space:normal; line-height:1.15; font-size:12px; }
+    .account-card { border-left:4px solid var(--choice-color); }
+    .account-card .choice-icon { background:color-mix(in srgb,var(--choice-color) 16%,var(--surface)); }
+    .icon-btn { width:40px; height:40px; min-height:40px; padding:0; }
+    .nav-icon { width:18px; height:18px; flex-shrink:0; }
     .toast { position: fixed; right: 20px; bottom: 20px; background: #0F172A; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 60; max-width: 380px; }
     .banner { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(217,119,6,0.4); background: rgba(217,119,6,0.1); font-size: 13px; margin-bottom: 14px; }
     .banner-error { border-color: rgba(220,38,38,0.4); background: rgba(220,38,38,0.08); }
@@ -80,14 +106,22 @@
     .d3-legend-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
     .d3-legend-item:hover, .d3-legend-item.active { border-color: var(--accent); background: var(--surface-2); }
     .d3-swatch { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
-    @media (max-width: 820px) { .app { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } .d3-report-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .d3-report-layout { grid-template-columns: 1fr; }
+      .modal-backdrop { align-items:flex-end; padding:0; }
+      .modal { max-height:92vh; max-width:none; border-radius:24px 24px 0 0; border-left:0; border-right:0; border-bottom:0; padding-bottom:max(22px, env(safe-area-inset-bottom)); }
+      .type-segment { gap:6px; }
+      .type-btn { padding:8px 4px; font-size:12px; }
+    }
   </style>
 </head>
 <body>
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
-      <div class="logo">N</div>
+      <img class="logo" src="./nivia-icon.png" alt="Nivia" />
       <div>
         <div style="font-weight:800;font-size:17px;">Nivia Web</div>
         <div class="muted" style="display:flex;align-items:center;gap:6px;">
@@ -96,11 +130,11 @@
         </div>
       </div>
     </div>
-    <button class="nav-btn active" data-tab="home">Inicio</button>
-    <button class="nav-btn" data-tab="budgets">Presupuestos</button>
-    <button class="nav-btn" data-tab="reports">Reportes</button>
-    <button class="nav-btn" data-tab="loans">Préstamos</button>
-    <button class="nav-btn" data-tab="settings">Ajustes</button>
+    <button class="nav-btn active" data-tab="home"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></svg>Inicio</button>
+    <button class="nav-btn" data-tab="budgets"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Presupuestos</button>
+    <button class="nav-btn" data-tab="reports"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Reportes</button>
+    <button class="nav-btn" data-tab="loans"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12h5M7 6V4h10v2"/></svg>Préstamos</button>
+    <button class="nav-btn" data-tab="settings"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 000-3l1.1-1.7-2-2-1.7 1.1a1.7 1.7 0 00-3 0L12 8.3l-2 2 1.1 1.7a1.7 1.7 0 000 3L10 16.7l2 2 1.7-1.1a1.7 1.7 0 003 0l1.7 1.1 2-2z"/></svg>Ajustes</button>
     <div class="sidebar-footer">
       <div id="userEmail">Invitado (guardado local)</div>
       <button class="btn btn-primary" id="btnAuthFirebase">Iniciar sesión con Google (Firebase)</button>
@@ -147,11 +181,11 @@
     <div class="topbar">
       <div><h1 class="h1" id="pageTitle">Inicio</h1><div class="muted" id="revisionInfo">Listo</div></div>
       <div class="row" id="monthControls">
-        <button class="btn" id="btnPrevMonth">◀</button>
+        <button class="btn icon-btn" id="btnPrevMonth" aria-label="Mes anterior">‹</button>
         <strong id="monthLabel" style="min-width:130px;text-align:center;"></strong>
-        <button class="btn" id="btnNextMonth">▶</button>
-        <button class="btn btn-primary" id="btnNewTx">+ Movimiento</button>
-        <button class="btn" id="btnNewTransfer">⇄ Transferir</button>
+        <button class="btn icon-btn" id="btnNextMonth" aria-label="Mes siguiente">›</button>
+        <button class="btn btn-primary" id="btnNewTx"><span aria-hidden="true">＋</span> Movimiento</button>
+        <button class="btn" id="btnNewTransfer"><span aria-hidden="true">⇄</span> Transferir</button>
       </div>
     </div>
     <section id="view"></section>
@@ -1151,7 +1185,7 @@ function applyTheme() {
 }
 
 function openModal(html) {
-  document.getElementById("modalContent").innerHTML = html;
+  document.getElementById("modalContent").innerHTML = `<div class="sheet-handle"></div>${html}`;
   document.getElementById("modalBackdrop").classList.add("open");
 }
 function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); }
@@ -1200,12 +1234,12 @@ function renderHome() {
   });
 
   return `
-    <div class="card hero" style="margin-bottom:16px;">
+    <div class="card hero" style="margin-bottom:16px;border-left:5px solid ${mInc-mExp>=0?"var(--income)":"var(--expense)"};">
       <div class="row" style="justify-content:space-between;">
         <span class="muted">Balance del mes</span>
-        <span class="muted">Total cuentas: <strong class="mono">${fmtMoney(totalAcc)}</strong></span>
+        <span class="muted">Total cuentas: <strong class="mono" style="color:${totalAcc >= 0 ? "var(--income)" : "var(--expense)"}">${fmtMoney(totalAcc)}</strong></span>
       </div>
-      <div class="mono" style="font-size:32px;font-weight:800;margin:6px 0 14px;color:${mInc - mExp >= 0 ? "var(--text)" : "var(--expense)"}">${fmtMoney(mInc - mExp, true)}</div>
+      <div class="mono" style="font-size:32px;font-weight:800;margin:6px 0 14px;color:${mInc - mExp >= 0 ? "var(--income)" : "var(--expense)"}">${fmtMoney(mInc - mExp, true)}</div>
       <div class="grid-2">
         <div class="card" style="padding:12px;"><div class="muted">Ingresos</div><div class="mono" style="font-size:18px;font-weight:700;color:var(--income)">${fmtMoney(mInc)}</div></div>
         <div class="card" style="padding:12px;"><div class="muted">Gastos</div><div class="mono" style="font-size:18px;font-weight:700;color:var(--expense)">${fmtMoney(mExp)}</div></div>
@@ -1220,7 +1254,8 @@ function renderHome() {
       ${state.data.accounts.map(a => {
         const bal = accountBalance(a);
         const sel = idEq(state.accFilter, a.id);
-        return `<div class="card" style="cursor:pointer;border-color:${sel ? "var(--accent)" : "var(--border)"}" onclick="toggleAccFilter('${escJs(a.id)}')">
+        const accountColor = resolveSliceColor({colorHex:a.colorHex}, state.data.accounts.indexOf(a));
+        return `<div class="card account-card" style="cursor:pointer;--choice-color:${accountColor};border-left:4px solid ${accountColor};border-color:${sel ? accountColor : "var(--border)"}" onclick="toggleAccFilter('${escJs(a.id)}')">
           <div class="row" style="justify-content:space-between;">
             <strong>${esc(a.name)}</strong>
             <button class="btn" style="padding:4px 8px;" onclick="event.stopPropagation();openAccountModal('${escJs(a.id)}')">Editar</button>
@@ -1874,28 +1909,66 @@ function resetCustomFirebaseConfig() {
   location.reload();
 }
 
+function iconForKey(key) {
+  const icons = {
+    restaurant:"🍽", car:"🚗", home:"⌂", bolt:"⚡", medical:"⚕", shopping:"🛍",
+    movie:"🎬", subscriptions:"▣", flight:"✈", school:"🎓", pets:"🐾", gaming:"🎮",
+    work:"💼", savings:"🐖", gift:"🎁", wallet:"👛", bank:"🏦", card:"💳", cash:"💵",
+    money:"$", category:"◫"
+  };
+  return icons[key] || "◫";
+}
+
+function renderAccountChoices(selectedId, inputId, sourcePrefix = "tx") {
+  return `<div class="choice-grid">${state.data.accounts.map(a => {
+    const color = resolveSliceColor({colorHex:a.colorHex}, state.data.accounts.indexOf(a));
+    const active = idEq(selectedId, a.id);
+    return `<button type="button" class="choice-btn account-card ${active?"active":""}" style="--choice-color:${color};${active?`border-color:${color}`:""}" data-choice="${escJs(inputId)}" onclick="setTxAccount('${escJs(inputId)}','${escJs(a.id)}')">
+      <span class="choice-icon">${iconForKey(a.iconKey || (a.accountType==="BANK"?"bank":a.accountType==="CARD"?"card":a.accountType==="SAVINGS"?"savings":"wallet"))}</span>
+      <span class="choice-name">${esc(a.name)}</span>
+    </button>`;
+  }).join("")}</div>`;
+}
+
+function renderCategoryChoices(type, selectedId, inputId = "txCat", choicesId = "txCategoryChoices") {
+  const categories = state.data.categories.filter(c => c.type === type);
+  if (!categories.length) return `<div class="muted">No hay categorías de ${type==="INCOME"?"ingreso":"gasto"}.</div>`;
+  return `<div class="choice-grid">${categories.map(c => {
+    const color = resolveSliceColor(c, state.data.categories.indexOf(c));
+    const active = idEq(selectedId, c.id);
+    return `<button type="button" class="choice-btn ${active?"active":""}" style="--choice-color:${color};${active?`border-color:${color}`:""}" onclick="setChoiceCategory('${escJs(inputId)}','${escJs(choicesId)}','${escJs(c.id)}')">
+      <span class="choice-icon">${iconForKey(c.iconKey)}</span>
+      <span class="choice-name">${esc(c.name)}</span>
+    </button>`;
+  }).join("")}</div>`;
+}
+
 function openTxModal(txId = null, defaultType = "EXPENSE") {
   const tx = txId ? state.data.transactions.find(t => idEq(t.id, txId)) : null;
   const type = tx ? tx.type : defaultType;
   const dateStr = new Date(tx ? tx.timestamp : Date.now()).toISOString().slice(0, 10);
   if (!state.data.accounts.length) return toast("Crea una cuenta primero.");
   openModal(`
-    <h2 class="h2">${tx ? "Editar movimiento" : type === "TRANSFER" ? "Nueva transferencia" : "Registrar movimiento"}</h2>
-    <div class="field"><label>Tipo</label><select id="txType" onchange="toggleTxTypeFields()">
-      <option value="EXPENSE" ${type==="EXPENSE"?"selected":""}>Gasto</option>
-      <option value="INCOME" ${type==="INCOME"?"selected":""}>Ingreso</option>
-      <option value="TRANSFER" ${type==="TRANSFER"?"selected":""}>Transferencia</option>
-    </select></div>
+    <div class="sheet-header"><h2 class="h2">${tx ? "Editar movimiento" : type === "TRANSFER" ? "Nueva transferencia" : "Registrar movimiento"}</h2><div class="sheet-icon" aria-hidden="true">${type==="INCOME"?"↗":type==="EXPENSE"?"↘":"⇄"}</div></div>
+    <input id="txType" type="hidden" value="${type}" />
+    <div class="type-segment" aria-label="Tipo de movimiento">
+      <button type="button" class="type-btn expense ${type==="EXPENSE"?"active":""}" data-tx-type="EXPENSE" onclick="setTxModalType('EXPENSE')"><span aria-hidden="true">↘</span>Gasto</button>
+      <button type="button" class="type-btn income ${type==="INCOME"?"active":""}" data-tx-type="INCOME" onclick="setTxModalType('INCOME')"><span aria-hidden="true">↗</span>Ingreso</button>
+      <button type="button" class="type-btn transfer ${type==="TRANSFER"?"active":""}" data-tx-type="TRANSFER" onclick="setTxModalType('TRANSFER')"><span aria-hidden="true">⇄</span>Transferencia</button>
+    </div>
     <div class="field"><label>Concepto</label><input id="txTitle" value="${esc(tx?.title || (type==="TRANSFER"?"Transferencia":""))}" /></div>
     <div class="field"><label>Monto</label><input id="txAmount" type="number" step="0.01" value="${tx?.amount || ""}" /></div>
-    <div class="field"><label>Cuenta origen</label><select id="txAcc">${state.data.accounts.map(a => `<option value="${esc(a.id)}" ${idEq(tx?.accountId, a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
-    <div class="field" id="txDestWrap"><label>Cuenta destino</label><select id="txDest">${state.data.accounts.map(a => `<option value="${esc(a.id)}" ${idEq(tx?.destinationAccountId, a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
-    <div class="field" id="txCatWrap"><label>Categoría</label><select id="txCat">${state.data.categories.map(c => `<option value="${esc(c.id)}" ${idEq(tx?.categoryId, c.id)?"selected":""}>${esc(c.name)} (${c.type==="INCOME"?"Ingreso":"Gasto"})</option>`).join("")}</select></div>
+    <input id="txAcc" type="hidden" value="${esc(tx?.accountId || state.data.accounts[0]?.id || "")}" />
+    <div class="field" id="txAccWrap"><label>Cuenta origen</label>${renderAccountChoices(tx?.accountId || state.data.accounts[0]?.id, "txAcc")}</div>
+    <input id="txDest" type="hidden" value="${esc(tx?.destinationAccountId || state.data.accounts.find(a => !idEq(a.id, tx?.accountId || state.data.accounts[0]?.id))?.id || state.data.accounts[0]?.id || "")}" />
+    <div class="field" id="txDestWrap"><label>Cuenta destino</label>${renderAccountChoices(tx?.destinationAccountId || state.data.accounts.find(a => !idEq(a.id, tx?.accountId || state.data.accounts[0]?.id))?.id, "txDest")}</div>
+    <input id="txCat" type="hidden" value="${esc(tx?.categoryId || state.data.categories.find(c => c.type === type)?.id || "")}" />
+    <div class="field" id="txCatWrap"><label>Categoría</label><div id="txCategoryChoices">${renderCategoryChoices(type, tx?.categoryId)}</div></div>
     <div class="field"><label>Fecha</label><input id="txDate" type="date" value="${dateStr}" /></div>
     <div class="field"><label>Notas</label><input id="txNotes" value="${esc(tx?.notes || "")}" /></div>
     <div class="row" style="justify-content:space-between;">
-      ${tx ? `<button class="btn btn-danger" onclick="deleteTx('${escJs(tx.id)}')">Eliminar</button>` : `<span></span>`}
-      <div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveTx('${tx ? escJs(tx.id) : ""}')">Guardar</button></div>
+      ${tx ? `<button class="btn btn-danger" onclick="deleteTx('${escJs(tx.id)}')"><span aria-hidden="true">⌫</span>Eliminar</button>` : `<span></span>`}
+      <div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveTx('${tx ? escJs(tx.id) : ""}')"><span aria-hidden="true">✓</span>Guardar</button></div>
     </div>`);
   toggleTxTypeFields();
 }
@@ -1903,6 +1976,47 @@ function toggleTxTypeFields() {
   const t = document.getElementById("txType").value;
   document.getElementById("txDestWrap").style.display = t === "TRANSFER" ? "block" : "none";
   document.getElementById("txCatWrap").style.display = t === "TRANSFER" ? "none" : "block";
+}
+function setTxModalType(type) {
+  document.getElementById("txType").value = type;
+  document.querySelectorAll("[data-tx-type]").forEach(btn => btn.classList.toggle("active", btn.dataset.txType === type));
+  if (type === "EXPENSE" || type === "INCOME") {
+    const first = state.data.categories.find(c => c.type === type);
+    document.getElementById("txCat").value = first?.id || "";
+    document.getElementById("txCategoryChoices").innerHTML = renderCategoryChoices(type, first?.id || "", "txCat", "txCategoryChoices");
+  }
+  toggleTxTypeFields();
+}
+function setTxAccount(inputId, accountId) {
+  document.getElementById(inputId).value = accountId;
+  const wrap = document.getElementById(inputId === "txAcc" ? "txAccWrap" : "txDestWrap");
+  if (!wrap) {
+    const choicesId = inputId === "loanAcc" ? "loanAccountChoices" : inputId === "payAcc" ? "payAccountChoices" : null;
+    if (choicesId) document.querySelectorAll("#" + choicesId + " .choice-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("onclick")?.includes(escJs(accountId)));
+    });
+    return;
+  }
+  const selectedLabel = state.data.accounts.find(a => idEq(a.id, accountId));
+  const label = wrap.querySelector("label");
+  if (selectedLabel) {
+    wrap.querySelectorAll(".choice-btn").forEach(btn => btn.classList.remove("active"));
+  }
+  const buttons = wrap.querySelectorAll(".choice-btn");
+  buttons.forEach(btn => {
+    const isActive = btn.getAttribute("onclick")?.includes(escJs(accountId));
+    btn.classList.toggle("active", isActive);
+  });
+  label.textContent = inputId === "txAcc" ? "Cuenta origen" : "Cuenta destino";
+}
+function setChoiceCategory(inputId, choicesId, categoryId) {
+  document.getElementById(inputId).value = categoryId;
+  document.querySelectorAll("#" + choicesId + " .choice-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("onclick")?.includes(escJs(categoryId)));
+  });
+}
+function setTxCategory(categoryId) {
+  setChoiceCategory("txCat", "txCategoryChoices", categoryId);
 }
 async function saveTx(id) {
   const type = document.getElementById("txType").value;
@@ -1958,16 +2072,30 @@ async function deleteTx(id) {
   persistLocal();
 }
 
+function setAccountModalType(accountType) {
+  document.getElementById("accType").value = accountType;
+  const grid = document.querySelector("#accType ~ .field .choice-grid");
+  if (grid) grid.querySelectorAll(".choice-btn").forEach(btn => {
+    const active = btn.getAttribute("onclick")?.includes("'" + accountType + "'");
+    btn.classList.toggle("active", active);
+  });
+}
+
 function openAccountModal(accId = null) {
   const a = accId ? state.data.accounts.find(x => idEq(x.id, accId)) : null;
+  const accountType = a?.accountType || "CASH";
   openModal(`
-    <h2 class="h2">${a ? "Editar cuenta" : "Nueva cuenta"}</h2>
+    <div class="sheet-header"><h2 class="h2">${a ? "Editar cuenta" : "Nueva cuenta"}</h2><div class="sheet-icon" aria-hidden="true">▦</div></div>
     <div class="field"><label>Nombre</label><input id="accName" value="${esc(a?.name || "")}" /></div>
-    <div class="field"><label>Tipo</label><select id="accType">
-      ${[["CASH","Efectivo"],["BANK","Banco"],["CARD","Tarjeta"],["SAVINGS","Ahorro"]].map(([k,l])=>`<option value="${k}" ${a?.accountType===k?"selected":""}>${l}</option>`).join("")}
-    </select></div>
+    <input id="accType" type="hidden" value="${accountType}" />
+    <div class="field"><label>Tipo de cuenta</label><div class="choice-grid">
+      ${[["CASH","Efectivo","wallet"],["BANK","Banco","bank"],["CARD","Tarjeta","card"],["SAVINGS","Ahorro","savings"]].map(([k,l,icon])=>{
+        const color = k==="CASH"?"#059669":k==="BANK"?"#0284C7":k==="CARD"?"#D97706":"#7C3AED";
+        return `<button type="button" class="choice-btn ${accountType===k?"active":""}" style="--choice-color:${color};${accountType===k?`border-color:${color}`:""}" onclick="setAccountModalType('${k}')"><span class="choice-icon">${iconForKey(icon)}</span><span class="choice-name">${l}</span></button>`;
+      }).join("")}
+    </div></div>
     <div class="field"><label>Saldo inicial</label><input id="accBal" type="number" step="0.01" value="${a?.initialBalance ?? 0}" /></div>
-    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveAccount('${a ? escJs(a.id) : ""}')">Guardar</button></div>`);
+    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveAccount('${a ? escJs(a.id) : ""}')"><span aria-hidden="true">✓</span>Guardar</button></div>`);
 }
 async function saveAccount(id) {
   const name = safeBoundedStr(document.getElementById("accName").value, 100, true);
@@ -2006,12 +2134,21 @@ async function saveAccount(id) {
 function openCategoryModal(catId = null) {
   const c = catId ? state.data.categories.find(x => idEq(x.id, catId)) : null;
   openModal(`
-    <h2 class="h2">${c ? "Editar categoría" : "Nueva categoría"}</h2>
+    <div class="sheet-header"><h2 class="h2">${c ? "Editar categoría" : "Nueva categoría"}</h2><div class="sheet-icon" aria-hidden="true">◫</div></div>
     <div class="field"><label>Nombre</label><input id="catName" value="${esc(c?.name || "")}" /></div>
-    <div class="field"><label>Tipo</label><select id="catType"><option value="EXPENSE" ${c?.type!=="INCOME"?"selected":""}>Gasto</option><option value="INCOME" ${c?.type==="INCOME"?"selected":""}>Ingreso</option></select></div>
+    <input id="catType" type="hidden" value="${c?.type==="INCOME"?"INCOME":"EXPENSE"}" />
+    <div class="type-segment two" aria-label="Tipo de categoría">
+      <button type="button" class="type-btn expense ${c?.type==="INCOME"?"":"active"}" data-cat-type="EXPENSE" onclick="setCatModalType('EXPENSE')"><span aria-hidden="true">↘</span>Gasto</button>
+      <button type="button" class="type-btn income ${c?.type==="INCOME"?"active":""}" data-cat-type="INCOME" onclick="setCatModalType('INCOME')"><span aria-hidden="true">↗</span>Ingreso</button>
+    </div>
     <div class="field"><label>Presupuesto mensual</label><input id="catBudget" type="number" step="0.01" value="${c?.monthlyBudget ?? 0}" /></div>
-    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveCategory('${c ? escJs(c.id) : ""}')">Guardar</button></div>`);
+    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveCategory('${c ? escJs(c.id) : ""}')"><span aria-hidden="true">✓</span>Guardar</button></div>`);
 }
+function setCatModalType(type) {
+  document.getElementById("catType").value = type;
+  document.querySelectorAll("[data-cat-type]").forEach(btn => btn.classList.toggle("active", btn.dataset.catType === type));
+}
+
 async function saveCategory(id) {
   const name = safeBoundedStr(document.getElementById("catName").value, 100, true);
   if (!name) return toast("Ingresa un nombre");
@@ -2048,18 +2185,29 @@ async function saveCategory(id) {
 
 function openLoanModal(loanId = null) {
   const l = loanId ? state.data.loans.find(x => idEq(x.id, loanId)) : null;
+  const direction = l?.direction === "GRANTED" ? "GRANTED" : "RECEIVED";
   if (!state.data.accounts.length) return toast("Crea una cuenta primero.");
   openModal(`
-    <h2 class="h2">${l ? "Editar préstamo" : "Nuevo préstamo"}</h2>
+    <div class="sheet-header"><h2 class="h2">${l ? "Editar préstamo" : "Nuevo préstamo"}</h2><div class="sheet-icon" aria-hidden="true">▣</div></div>
     <div class="field"><label>Persona o entidad</label><input id="loanPerson" value="${esc(l?.personName || "")}" /></div>
-    <div class="field"><label>Tipo</label><select id="loanDir"><option value="GRANTED" ${l?.direction!=="RECEIVED"?"selected":""}>Otorgado (me deben)</option><option value="RECEIVED" ${l?.direction==="RECEIVED"?"selected":""}>Recibido (debo)</option></select></div>
+    <input id="loanDir" type="hidden" value="${direction}" />
+    <div class="type-segment two" aria-label="Tipo de préstamo">
+      <button type="button" class="type-btn loan-received ${direction==="RECEIVED"?"active":""}" data-loan-dir="RECEIVED" onclick="setLoanModalDirection('RECEIVED')"><span aria-hidden="true">↓</span>Recibido</button>
+      <button type="button" class="type-btn loan-granted ${direction==="GRANTED"?"active":""}" data-loan-dir="GRANTED" onclick="setLoanModalDirection('GRANTED')"><span aria-hidden="true">↑</span>Otorgado</button>
+    </div>
     <div class="field"><label>Monto</label><input id="loanAmt" type="number" step="0.01" value="${l?.principalAmount || ""}" /></div>
-    <div class="field"><label>Cuenta vinculada</label><select id="loanAcc">${state.data.accounts.map(a=>`<option value="${esc(a.id)}" ${idEq(l?.accountId, a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
+    <input id="loanAcc" type="hidden" value="${esc(l?.accountId || state.data.accounts[0]?.id || "")}" />
+    <div class="field"><label>Cuenta vinculada</label><div id="loanAccountChoices">${renderAccountChoices(l?.accountId || state.data.accounts[0]?.id, "loanAcc")}</div></div>
     <div class="row" style="justify-content:space-between;">
-      ${l ? `<button class="btn btn-danger" onclick="deleteLoan('${escJs(l.id)}')">Eliminar</button>` : `<span></span>`}
-      <div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveLoan('${l ? escJs(l.id) : ""}')">Guardar</button></div>
+      ${l ? `<button class="btn btn-danger" onclick="deleteLoan('${escJs(l.id)}')"><span aria-hidden="true">⌫</span>Eliminar</button>` : `<span></span>`}
+      <div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveLoan('${l ? escJs(l.id) : ""}')"><span aria-hidden="true">✓</span>Guardar</button></div>
     </div>`);
 }
+function setLoanModalDirection(direction) {
+  document.getElementById("loanDir").value = direction;
+  document.querySelectorAll("[data-loan-dir]").forEach(btn => btn.classList.toggle("active", btn.dataset.loanDir === direction));
+}
+
 async function saveLoan(id) {
   const personName = safeBoundedStr(document.getElementById("loanPerson").value, 120, true);
   const principalAmount = parseFloat(document.getElementById("loanAmt").value);
@@ -2194,12 +2342,14 @@ function openPaymentModal(loanId) {
     ? cats.find(c => c.name.toLowerCase() === "pago de préstamos")?.id
     : cats.find(c => c.name.toLowerCase().includes("préstamo"))?.id) || cats[0]?.id || "";
   openModal(`
-    <h2 class="h2">Registrar abono</h2>
+    <div class="sheet-header"><h2 class="h2">Registrar abono</h2><div class="sheet-icon" aria-hidden="true">${isRec?"↘":"↗"}</div></div>
     <div class="field"><label>Monto del abono</label><input id="payAmt" type="number" step="0.01" /></div>
     <div class="field"><label>Fecha de abono</label><input id="payDate" type="date" value="${today}" /></div>
-    <div class="field"><label>Cuenta</label><select id="payAcc">${state.data.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></div>
-    <div class="field"><label>${isRec ? "Categoría de gasto" : "Categoría de ingreso"}</label><select id="payCat">${cats.map(c=>`<option value="${esc(c.id)}" ${idEq(c.id, defaultCatId)?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>
-    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="savePayment('${escJs(loanId)}')">Guardar</button></div>`);
+    <input id="payAcc" type="hidden" value="${esc(state.data.accounts[0]?.id || "")}" />
+    <div class="field"><label>Cuenta</label><div id="payAccountChoices">${renderAccountChoices(state.data.accounts[0]?.id, "payAcc")}</div></div>
+    <input id="payCat" type="hidden" value="${esc(defaultCatId)}" />
+    <div class="field"><label>${isRec ? "Categoría de gasto" : "Categoría de ingreso"}</label><div id="payCategoryChoices">${renderCategoryChoices(matchType, defaultCatId, "payCat", "payCategoryChoices")}</div></div>
+    <div class="row" style="justify-content:flex-end;"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="savePayment('${escJs(loanId)}')"><span aria-hidden="true">✓</span>Guardar</button></div>`);
 }
 async function savePayment(loanId) {
   const amt = parseFloat(document.getElementById("payAmt").value);
@@ -2331,13 +2481,20 @@ Object.assign(window, {
   setReportCustomRange,
   openTxModal,
   toggleTxTypeFields,
+  setTxModalType,
+  setTxAccount,
+  setChoiceCategory,
+  setTxCategory,
   saveTx,
   deleteTx,
   openAccountModal,
+  setAccountModalType,
   saveAccount,
   openCategoryModal,
+  setCatModalType,
   saveCategory,
   openLoanModal,
+  setLoanModalDirection,
   saveLoan,
   deleteLoan,
   openPaymentModal,
